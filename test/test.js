@@ -104,33 +104,46 @@ async function run() {
   assert.strictEqual(MmsId.computeDynamicClass([{ id: 'jan1', tier: 3 }, { id: 'issue', tier: 3 }], addr), '生誕日特別主任');
   ok('computeDynamicClass matches exact priority & director rules');
 
-  // 5. evaluateAllAchievements + extraSlots exclusion from CLASS + insertBefore + rank boundaries
+  // 5. evaluateAllAchievements (12 unified slots) + extraSlots dedupe/custom + insertBefore + rank boundaries
   const a0 = MmsId.evaluateAllAchievements({ addr, portalDays: 0, archiveDays: 0, blogCount: 0, matomeCount: 0, tipCount: 0, heldCount: 0, issuedCount: 0, jan1Attended: false });
-  assert.strictEqual(a0.commonSlots.length, 8);
+  assert.strictEqual(a0.commonSlots.length, 12);
+  assert.strictEqual(a0.slots.length, 12);
   assert.strictEqual(a0.totalPoints, 0);
   assert.strictEqual(a0.rank.key, 'standard');
   assert.strictEqual(a0.dynamicClass, '仮登録閲覧員');
 
-  const aExtra = MmsId.evaluateAllAchievements(
+  // Legacy extraSlots overriding an existing unified ID should replace in-place (no duplicate)
+  const aOverride = MmsId.evaluateAllAchievements(
     { addr, portalDays: 0, archiveDays: 0, blogCount: 0, matomeCount: 0, tipCount: 0, heldCount: 0, issuedCount: 0, jan1Attended: false },
     [{ id: 'schedule', label: '番組表資格', tier: 'silver', name: '番組表登録可', tooltip: 'ok', insertBefore: 'jan1' }]
   );
-  assert.strictEqual(aExtra.slots.length, 9);
-  assert.strictEqual(aExtra.slots[7].id, 'schedule');
-  assert.strictEqual(aExtra.slots[8].id, 'jan1');
-  assert.strictEqual(aExtra.totalPoints, 2);
-  assert.strictEqual(aExtra.rank.key, 'bronze');
-  assert.strictEqual(aExtra.dynamicClass, '仮登録閲覧員');
+  assert.strictEqual(aOverride.slots.length, 12);
+  assert.strictEqual(aOverride.slots[10].id, 'schedule');
+  assert.strictEqual(aOverride.slots[10].tierNum, 2);
+  assert.strictEqual(aOverride.totalPoints, 2);
+  assert.strictEqual(aOverride.rank.key, 'bronze');
+  assert.strictEqual(aOverride.dynamicClass, '仮登録閲覧員');
 
-  const aGold = MmsId.evaluateAllAchievements({ addr, portalDays: 10, archiveDays: 20, blogCount: 50, matomeCount: 8, tipCount: 10, heldCount: 128, issuedCount: 20, jan1Attended: true });
-  assert.strictEqual(aGold.totalPoints, 24);
+  // Truly custom extra slot inserts before jan1 and is excluded from dynamicClass
+  const aCustom = MmsId.evaluateAllAchievements(
+    { addr, portalDays: 0, archiveDays: 0, blogCount: 0, matomeCount: 0, tipCount: 0, heldCount: 0, issuedCount: 0, jan1Attended: false },
+    [{ id: 'custom_ext', label: '特設', tier: 'silver', name: '特設実績', tooltip: 'ok', insertBefore: 'jan1' }]
+  );
+  assert.strictEqual(aCustom.slots.length, 13);
+  assert.strictEqual(aCustom.slots[11].id, 'custom_ext');
+  assert.strictEqual(aCustom.slots[12].id, 'jan1');
+  assert.strictEqual(aCustom.totalPoints, 2);
+  assert.strictEqual(aCustom.dynamicClass, '仮登録閲覧員');
+
+  const aGold = MmsId.evaluateAllAchievements({ addr, portalDays: 10, archiveDays: 20, blogCount: 50, matomeCount: 8, featuredCount: 5, secretElapsedSec: 10000000, monameshiArc1: true, tipCount: 10, heldCount: 128, issuedCount: 20, jan1Attended: true });
+  assert.strictEqual(aGold.totalPoints, 34);
   assert.strictEqual(aGold.rank.key, 'gold');
   assert.strictEqual(aGold.dynamicClass, '生誕日特別主任');
 
   const aSilver = MmsId.evaluateAllAchievements({ addr, portalDays: 1, archiveDays: 1, blogCount: 3, matomeCount: 1, tipCount: 1, heldCount: 1, issuedCount: 1, jan1Attended: false });
   assert.strictEqual(aSilver.totalPoints, 8);
   assert.strictEqual(aSilver.rank.key, 'silver');
-  ok('evaluateAllAchievements handles 8 common slots, extraSlots, insertBefore & rank thresholds');
+  ok('evaluateAllAchievements handles 12 unified slots, extraSlots dedupe/insertBefore & rank thresholds');
 
   // 6. Cookies: mms_wallet, mms_stats (read-only), mms_portal_stats
   mockCookie = '';
@@ -141,11 +154,14 @@ async function run() {
 
   const beforeWriteCount = writtenCookies.length;
   mockCookie += '; mms_stats=' + encodeURIComponent(JSON.stringify({ m: 7, d: 3, b: 12, mt: 2, tip: 1 }));
-  assert.deepStrictEqual(MmsId.readStats(), { m: 7, d: 3, b: 12, mt: 2, tip: 1 });
+  assert.deepStrictEqual(MmsId.readStats(), { m: 7, d: 3, b: 12, mt: 2, tip: 1, f: 0, ga: 0, mn: 0 });
   assert.strictEqual(writtenCookies.length, beforeWriteCount); // strictly read-only
 
+  mockCookie = 'mms_stats=' + encodeURIComponent(JSON.stringify({ m: 7, d: 3, b: 12, mt: 2, tip: 1, f: 4, ga: 1700000000, mn: 1 }));
+  assert.deepStrictEqual(MmsId.readStats(), { m: 7, d: 3, b: 12, mt: 2, tip: 1, f: 4, ga: 1700000000, mn: 1 });
+
   mockCookie = 'mms_stats=%7Bbad';
-  assert.deepStrictEqual(MmsId.readStats(), { m: 0, d: 0, b: 0, mt: 0, tip: 0 });
+  assert.deepStrictEqual(MmsId.readStats(), { m: 0, d: 0, b: 0, mt: 0, tip: 0, f: 0, ga: 0, mn: 0 });
 
   MmsId.writePortalStats({ d: 9 });
   assert.deepStrictEqual(MmsId.readPortalStats(), { d: 9 });
@@ -191,7 +207,11 @@ async function run() {
   assert.ok(cardHtml.includes('&lt;script&gt;x&lt;/script&gt;'));
   assert.strictEqual(cardHtml.includes('<script>x</script>'), false);
   assert.ok(cardHtml.includes('シニア蒐集員'));
-  ok('renderIdCardHtml renders expected structure and escapes HTML');
+  assert.ok(cardHtml.includes('<span>ACHIEVEMENTS</span>'));
+  assert.strictEqual(cardHtml.includes('スロット／上位ランクで上書き'), false);
+  assert.strictEqual(cardHtml.includes('銅=1 / 銀=2 / 金=3'), false);
+  assert.strictEqual(cardHtml.includes('で確認可能'), false);
+  ok('renderIdCardHtml renders expected structure, removes redundant labels & escapes HTML');
 
   // 10. Check CSS contains exact bronze/silver/gold colors
   const css = fs.readFileSync(path.join(__dirname, '..', 'mms-id.css'), 'utf8');
@@ -200,8 +220,8 @@ async function run() {
   });
   ok('mms-id.css contains exact bronze/silver/gold colors');
 
-  // 11. v1.1.0 rounded frame, dark 9x9 face mosaic + retro-gold Mona M & bold 10x2 chest mosaic
-  assert.strictEqual(MmsId.VERSION, '1.1.0');
+  // 11. v1.2.0 rounded frame, dark 9x9 face mosaic + retro-gold Mona M & bold 10x2 chest mosaic
+  assert.strictEqual(MmsId.VERSION, '1.2.0');
   let hatlessHash = null;
   let hattedHash = null;
   let combinedSvgs = '';

@@ -1,5 +1,5 @@
 /*!
- * mms-shared / mms-id.js v1.1.0
+ * mms-shared / mms-id.js v1.2.0
  * 統一規格: 検閲シルエットSVG・IDカード・動的CLASS・共通実績エンジン・横断Cookie層・Monaparty v2照会
  * 対象サイト: n-ista.org / portal.n-ista.org（および将来のMMS関連サイト）
  * ビルド不要・外部依存ゼロ（ブラウザでは window.MmsId / Node.js では module.exports）
@@ -15,7 +15,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function (root) {
   'use strict';
 
-  const VERSION = '1.1.0';
+  const VERSION = '1.2.0';
   const DEFAULT_GUEST_HASH = '5a3c9e71b2408f6d1a2b3c4d5e6f7081';
   const MOSAIC_PALETTE = ['#c84b31', '#2b5b84', '#d9a441', '#3a7d5c', '#0B0C0E', '#FAF9F6'];
   const FACE_M_DARK_PALETTE = ['#0B0C0E', '#22252a', '#353940'];
@@ -44,7 +44,7 @@
   const TIER_BY_NUM = ['none', 'bronze', 'silver', 'gold'];
   const TIER_NUM_BY_KEY = { none: 0, bronze: 1, silver: 2, gold: 3 };
   const TIER_LABEL = { none: '—', bronze: '銅', silver: '銀', gold: '金' };
-  const COMMON_ACHIEVEMENT_IDS = ['visit', 'cross', 'articles', 'matome', 'card', 'issue', 'tip', 'jan1'];
+  const COMMON_ACHIEVEMENT_IDS = ['visit', 'cross', 'articles', 'matome', 'featured', 'secret', 'card', 'issue', 'tip', 'monameshi', 'schedule', 'jan1'];
   const MPV2_DEFAULT_CACHE_PREFIX = 'mms_mpv2_v1_';
   const MPV2_DEFAULT_TTL_MS = 5 * 60 * 1000;
   const DEFAULT_JAN1_KEY = 'monatimes_jan1_attended_v1';
@@ -312,7 +312,37 @@
       slots.push(makeAchievementSlot({ id: 'matome', label: 'まとめスレ', tier: 0, name: 'まとめスレ', tooltip: 'まとめスレ：' + mt + '/8本閲覧／次：銅「まとめ発掘」（1本）' }));
     }
 
-    // 5. モナカード保有
+    // 5. 代表史料
+    const featN = Math.max(0, Number(c.featuredCount) || 0);
+    if (featN >= 5) {
+      slots.push(makeAchievementSlot({ id: 'featured', label: '代表史料', tier: 3, name: '代表読破', tooltip: '代表史料：' + featN + ' / 5 記事（最高ランク達成）' }));
+    } else if (featN >= 3) {
+      slots.push(makeAchievementSlot({ id: 'featured', label: '代表史料', tier: 2, name: '代表精読', tooltip: '代表史料：' + featN + ' / 5 記事／次：金「代表読破」（5記事）' }));
+    } else if (featN >= 1) {
+      slots.push(makeAchievementSlot({ id: 'featured', label: '代表史料', tier: 1, name: '代表閲覧', tooltip: '代表史料：' + featN + ' / 5 記事／次：銀「代表精読」（3記事）' }));
+    } else {
+      slots.push(makeAchievementSlot({ id: 'featured', label: '代表史料', tier: 0, name: '代表史料', tooltip: '代表史料：0 / 5 記事／次：銅「代表閲覧」（1記事）' }));
+    }
+
+    // 6. 機密開示
+    let elapsedSec = 0;
+    if (typeof c.secretElapsedSec === 'number' && c.secretElapsedSec >= 0) {
+      elapsedSec = Math.floor(c.secretElapsedSec);
+    } else if (Number(c.clearanceGrantedAt) > 0) {
+      const nowRef = typeof c.nowMs === 'number' ? c.nowMs : Date.now();
+      elapsedSec = Math.max(0, Math.floor((nowRef - Number(c.clearanceGrantedAt)) / 1000));
+    }
+    if (elapsedSec >= 10000000) {
+      slots.push(makeAchievementSlot({ id: 'secret', label: '機密開示', tier: 3, name: '全機密開示', tooltip: '機密史料：連携から1,000万秒（約116日）経過・全段階解除' }));
+    } else if (elapsedSec >= 100000) {
+      slots.push(makeAchievementSlot({ id: 'secret', label: '機密開示', tier: 2, name: '機密上級', tooltip: '機密史料：Stage 3 到達／次：金「全機密開示」（約116日 / 1,000万秒）' }));
+    } else if (elapsedSec >= 10) {
+      slots.push(makeAchievementSlot({ id: 'secret', label: '機密開示', tier: 1, name: '機密初級', tooltip: '機密史料：Stage 1 到達／次：銀「機密上級」（10万秒）' }));
+    } else {
+      slots.push(makeAchievementSlot({ id: 'secret', label: '機密開示', tier: 0, name: '機密開示', tooltip: '機密史料：未到達／銅: 10秒 / 銀: 10万秒 / 金: 1,000万秒（約116日）' }));
+    }
+
+    // 7. モナカード保有
     const heldDisp = held === null ? '照会中／未取得' : held + '種';
     if (held !== null && held >= 128) {
       slots.push(makeAchievementSlot({ id: 'card', label: 'モナカード保有', tier: 3, name: 'カード128種', tooltip: 'モナカード保有：' + heldDisp + '／最高ランク達成' }));
@@ -324,7 +354,7 @@
       slots.push(makeAchievementSlot({ id: 'card', label: 'モナカード保有', tier: 0, name: 'モナカード保有', tooltip: 'モナカード保有：' + heldDisp + '／次：銅「カード所持」（1種）' }));
     }
 
-    // 6. カード発行
+    // 8. カード発行
     const issuedDisp = issued === null ? '照会中／未取得' : issued + '件';
     if (issued !== null && issued >= 20) {
       slots.push(makeAchievementSlot({ id: 'issue', label: 'カード発行', tier: 3, name: '発行職人', tooltip: 'カード発行：' + issuedDisp + '／最高ランク達成' }));
@@ -336,7 +366,7 @@
       slots.push(makeAchievementSlot({ id: 'issue', label: 'カード発行', tier: 0, name: 'カード発行', tooltip: 'カード発行：' + issuedDisp + '／次：銅「カード発行者」（1件）' }));
     }
 
-    // 7. 投げ銭支援
+    // 9. 投げ銭支援
     if (tip >= 10) {
       slots.push(makeAchievementSlot({ id: 'tip', label: '投げ銭支援', tier: 3, name: '大口支援', tooltip: '投げ銭支援：' + tip + '回／最高ランク達成' }));
     } else if (tip >= 3) {
@@ -347,7 +377,23 @@
       slots.push(makeAchievementSlot({ id: 'tip', label: '投げ銭支援', tier: 0, name: '投げ銭支援', tooltip: '投げ銭支援：' + tip + '回／次：銅「初支援」（1回）' }));
     }
 
-    // 8. 生誕記念日
+    // 10. もなめし年代記
+    const monameshiArc1 = Boolean(c.monameshiArc1);
+    if (monameshiArc1) {
+      slots.push(makeAchievementSlot({ id: 'monameshi', label: 'もなめし年代記', tier: 2, name: '第1編読了', tooltip: 'もなめし年代記：第1編の読了署名を完了（金: 今後の全編読了で解放予定）' }));
+    } else {
+      slots.push(makeAchievementSlot({ id: 'monameshi', label: 'もなめし年代記', tier: 0, name: '年代記読了', tooltip: 'もなめし年代記：未署名／銀：第1編の読了署名完了（/monameshi/）' }));
+    }
+
+    // 11. 番組表資格
+    const isEventQualified = !c.scheduleBlocked && (Boolean(c.eventEligible) || portalDays >= 7 || (held !== null && held >= 5));
+    if (isEventQualified) {
+      slots.push(makeAchievementSlot({ id: 'schedule', label: '番組表資格', tier: 2, name: '番組表登録可', tooltip: '番組表資格：達成（タイムズ累計7日以上 または モナカード／トークン5種以上保有）' }));
+    } else {
+      slots.push(makeAchievementSlot({ id: 'schedule', label: '番組表資格', tier: 0, name: '番組表資格', tooltip: '番組表資格：未達成／条件：タイムズ7日以上（現在' + portalDays + '日）または カード／トークン5種以上保有' }));
+    }
+
+    // 12. 生誕記念日
     if (jan1Attended) {
       slots.push(makeAchievementSlot({ id: 'jan1', label: '生誕記念日', tier: 3, name: '1月1日参列', tooltip: '生誕記念日：JST 1月1日の接続記録あり／最高ランク達成' }));
     } else {
@@ -363,6 +409,11 @@
     const extras = Array.isArray(extraSlots) ? extraSlots : [];
     for (let i = 0; i < extras.length; i++) {
       const slot = makeAchievementSlot(extras[i]);
+      const existingIdx = slot.id ? merged.findIndex(function (s) { return s.id === slot.id; }) : -1;
+      if (existingIdx >= 0) {
+        merged[existingIdx] = slot;
+        continue;
+      }
       if (slot.insertBefore) {
         const idx = merged.findIndex(function (s) { return s.id === slot.insertBefore; });
         if (idx >= 0) {
@@ -375,7 +426,7 @@
 
     const totalPoints = merged.reduce(function (sum, s) { return sum + s.points; }, 0);
     const rank = computeRank(totalPoints);
-    // 動的CLASSは共通8実績のみで判定し、サイト固有実績による表記ズレを防止
+    // 動的CLASSは共通優先テーブル（computeDynamicClass）で判定し、サイト間の表記ズレを防止
     const commonAchs = commonSlots
       .filter(function (s) { return COMMON_ACHIEVEMENT_IDS.indexOf(s.id) >= 0; })
       .map(function (s) { return { id: s.id, tier: s.tierNum }; });
@@ -483,7 +534,7 @@
 
   // mms_stats Cookie は読み取り専用（n-ista.org が更新）
   function readStats() {
-    const empty = { m: 0, d: 0, b: 0, mt: 0, tip: 0 };
+    const empty = { m: 0, d: 0, b: 0, mt: 0, tip: 0, f: 0, ga: 0, mn: 0 };
     const raw = readCookieRaw(COOKIES.stats);
     if (!raw) return empty;
     try {
@@ -495,6 +546,9 @@
         b: toNonNegInt(parsed.b),
         mt: toNonNegInt(parsed.mt),
         tip: toNonNegInt(parsed.tip),
+        f: toNonNegInt(parsed.f),
+        ga: toNonNegInt(parsed.ga),
+        mn: toNonNegInt(parsed.mn),
       };
     } catch (_err) {
       return empty;
@@ -621,7 +675,7 @@
     const ctx = Object.assign({}, o.ctx || {}, { addr: addr });
     const ach = o.achievements || evaluateAllAchievements(ctx, o.extraSlots || []);
     const headerTitle = String(o.headerTitle || 'にすた史料編纂局 / ARCHIVE ID');
-    const achievementsHeading = String(o.achievementsHeading || ('ACHIEVEMENTS（' + ach.slots.length + 'スロット／上位ランクで上書き）'));
+    const achievementsHeading = String(o.achievementsHeading || 'ACHIEVEMENTS');
 
     const statsCells = Array.isArray(o.statsCells) ? o.statsCells : [];
     const statsHtml = statsCells.map(function (cell) {
@@ -640,7 +694,7 @@
 
     const footerRightHtml = o.footerRightHtml !== undefined
       ? String(o.footerRightHtml)
-      : '<span>代表史料・機密開示を含む全実績は <a href="https://n-ista.org/" target="_blank" rel="noopener noreferrer">にすた史料編纂局</a> で確認可能</span>';
+      : '';
 
     return '<section class="id-card rank-' + escapeAttr(ach.rank.key) + '" aria-label="' + escapeAttr(headerTitle) + '">' +
       '<div class="id-card-header">' +
@@ -668,7 +722,6 @@
       '<div class="id-card-badges-section">' +
         '<div class="id-card-badges-head">' +
           '<span>' + escapeHtml(achievementsHeading) + '</span>' +
-          '<span>銅=1 / 銀=2 / 金=3</span>' +
         '</div>' +
         '<div class="id-card-badges">' + badgesHtml + '</div>' +
       '</div>' +

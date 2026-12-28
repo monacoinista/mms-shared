@@ -98,7 +98,7 @@
 </head>
 <body>
   <div class="wrap">
-    <h1>mms-shared v1.1.0 プレビュー</h1>
+    <h1>mms-shared v1.2.0 プレビュー</h1>
     <p class="lead">にすた史料編纂局（n-ista.org）＆ モナタイムズ（portal.n-ista.org）統一規格のIDカード・実績ランク枠・角丸フレーム＆顔暗色9×9モザイク丸＋レトロ金モナコイン風M＋胸10×2ヴィンテージ6色モザイク帯確認画面です。</p>
 
     <div class="controls">
@@ -122,10 +122,10 @@
   <script src="./mms-id.js"></script>
   <script>
     const PRESETS = {
-      standard: { portalDays: 0, archiveDays: 0, blogCount: 0, matomeCount: 0, tipCount: 0, heldCount: 0, issuedCount: 0, jan1Attended: false },
-      bronze:   { portalDays: 2, archiveDays: 0, blogCount: 4, matomeCount: 1, tipCount: 0, heldCount: 5, issuedCount: 0, jan1Attended: false },
-      silver:   { portalDays: 5, archiveDays: 3, blogCount: 16, matomeCount: 4, tipCount: 1, heldCount: 34, issuedCount: 1, jan1Attended: false },
-      gold:     { portalDays: 14, archiveDays: 20, blogCount: 55, matomeCount: 8, tipCount: 10, heldCount: 140, issuedCount: 22, jan1Attended: true },
+      standard: { portalDays: 0, archiveDays: 0, blogCount: 0, matomeCount: 0, featuredCount: 0, secretElapsedSec: 0, monameshiArc1: false, tipCount: 0, heldCount: 0, issuedCount: 0, jan1Attended: false },
+      bronze:   { portalDays: 2, archiveDays: 0, blogCount: 4, matomeCount: 1, featuredCount: 1, secretElapsedSec: 30, monameshiArc1: false, tipCount: 0, heldCount: 5, issuedCount: 0, jan1Attended: false },
+      silver:   { portalDays: 5, archiveDays: 3, blogCount: 16, matomeCount: 4, featuredCount: 3, secretElapsedSec: 120000, monameshiArc1: false, tipCount: 1, heldCount: 34, issuedCount: 1, jan1Attended: false },
+      gold:     { portalDays: 14, archiveDays: 20, blogCount: 55, matomeCount: 8, featuredCount: 5, secretElapsedSec: 12000000, monameshiArc1: true, tipCount: 10, heldCount: 140, issuedCount: 22, jan1Attended: true },
     };
     let currentPreset = 'silver';
 
@@ -142,14 +142,10 @@
       const addr = document.getElementById('addr-input').value.trim();
       const hex = await MmsId.sha256HexShort(addr);
       const p = PRESETS[currentPreset];
-      const extraSlots = [
-        { id: 'schedule', label: '番組表資格', tier: (p.portalDays >= 7 || p.heldCount >= 5) ? 2 : 0, name: (p.portalDays >= 7 || p.heldCount >= 5) ? '番組表登録可' : '番組表資格', tooltip: 'ポータル固有実績サンプル', insertBefore: 'jan1' }
-      ];
       document.getElementById('card-preview').innerHTML = MmsId.renderIdCardHtml({
         addr,
         hex,
         ctx: p,
-        extraSlots,
         statsCells: [
           { label: 'モナタイムズ (portal)', value: p.portalDays + ' 日' },
           { label: '史料編纂局 (n-ista.org)', value: p.archiveDays ? (p.archiveDays * 2) + ' 回（' + p.archiveDays + ' 日）' : '—' },
