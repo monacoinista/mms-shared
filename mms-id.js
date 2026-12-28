@@ -1,5 +1,5 @@
 /*!
- * mms-shared / mms-id.js v1.0.0
+ * mms-shared / mms-id.js v1.1.0
  * 統一規格: 検閲シルエットSVG・IDカード・動的CLASS・共通実績エンジン・横断Cookie層・Monaparty v2照会
  * 対象サイト: n-ista.org / portal.n-ista.org（および将来のMMS関連サイト）
  * ビルド不要・外部依存ゼロ（ブラウザでは window.MmsId / Node.js では module.exports）
@@ -15,9 +15,23 @@
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function (root) {
   'use strict';
 
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
   const DEFAULT_GUEST_HASH = '5a3c9e71b2408f6d1a2b3c4d5e6f7081';
   const MOSAIC_PALETTE = ['#c84b31', '#2b5b84', '#d9a441', '#3a7d5c', '#0B0C0E', '#FAF9F6'];
+  const FACE_M_DARK_PALETTE = ['#0B0C0E', '#22252a', '#353940'];
+  const FACE_M_CIRCLE_MASK = [
+    '..XXXXX..',
+    '.XXXXXXX.',
+    'XXXXXXXXX',
+    'XXXXXXXXX',
+    'XXXXXXXXX',
+    'XXXXXXXXX',
+    'XXXXXXXXX',
+    '.XXXXXXX.',
+    '..XXXXX..',
+  ];
+  const FACE_M_PATH = 'M19.79,19.05 L20.87,12.24 L24.00,15.59 L27.13,12.24 L28.21,19.05 L26.48,19.05 L26.38,15.48 L24.00,18.29 L21.62,15.48 L21.52,19.05 Z';
+  let identiconClipSeq = 0;
   const DIRECTOR_ADDRESSES = new Set([
     'MHkDkfafPVGFEzNgzuqMAEBWGB8W4rokar',
     'MCSRdPZ8ts73rBqB6HcoNiB2DrCT4TmiX7',
@@ -139,51 +153,73 @@
       return parseInt(h.slice(idx, idx + 2), 16) || 0;
     };
 
-    // 帽子なし70% / レア帽子5種各6%
-    const headType = byteAt(0) % 3;
-    const hatType = (byteAt(1) % 10 < 7) ? 0 : 1 + (byteAt(26) % 5);
+    // 帽子なし70% / レア帽子3種各10%（中折れ帽・ボーラー帽・制帽）
+    const hatType = (byteAt(1) % 10 < 7) ? 0 : 1 + (byteAt(26) % 3);
     const sw = 12 + (byteAt(2) % 4);
-    const ringDash = (5 + (byteAt(3) % 9)) + ' ' + (3 + (byteAt(4) % 5));
+    const ringDashParts = [];
+    for (let i = 0; i < 8; i++) {
+      const dVal = (byteAt((3 + i * 3) % 31) ^ (i * 53)) & 255;
+      const gVal = (byteAt((4 + i * 5) % 31) ^ (i * 97)) & 255;
+      ringDashParts.push(2 + (dVal % 11), 2 + (gVal % 8));
+    }
+    const ringDash = ringDashParts.join(' ');
     const rot = (byteAt(5) * 1.4) | 0;
 
-    const head = headType === 0
-      ? '<circle cx="24" cy="18.5" r="7.2"/>'
-      : headType === 1
-        ? '<rect x="17" y="11.5" width="14" height="14" rx="4"/>'
-        : '<rect x="17.5" y="12" width="13" height="13" rx="1.5"/>';
+    // 頭シルエット（角丸45%・1.2倍拡大・Y=18）＋帽子
+    const head = '<rect x="16.8" y="11.3" width="14.4" height="14.4" rx="3.24"/>';
 
     let hat = '';
     if (hatType === 1) {
       hat = '<path d="M12,13.5 L36,13.5 L35,12 L30.5,12 L29.5,6.5 L24,7.5 L18.5,6.5 L17.5,12 L13,12 Z" fill="#0B0C0E"/>';
     } else if (hatType === 2) {
-      hat = '<rect x="13" y="12" width="22" height="2" fill="#0B0C0E"/><rect x="17" y="4.5" width="14" height="7.5" fill="#0B0C0E"/>';
-    } else if (hatType === 3) {
-      hat = '<path d="M15,13.5 C15,8.5 20,7.5 26,7.5 C31,7.5 34,10 34.5,12 L37,13 L35,14 L15,14 Z" fill="#0B0C0E"/>';
-    } else if (hatType === 4) {
       hat = '<rect x="13.5" y="12" width="21" height="2" rx="1" fill="#0B0C0E"/><path d="M16.5,12.5 C16.5,6.5 31.5,6.5 31.5,12.5 Z" fill="#0B0C0E"/>';
-    } else if (hatType === 5) {
+    } else if (hatType === 3) {
       hat = '<path d="M15,12.5 L16,7.5 L24,6.5 L32,7.5 L33,12.5 Z" fill="#0B0C0E"/><path d="M15.5,12.5 L33.5,12.5 L35,14 L15,14 Z" fill="#2B2E33"/>';
     }
 
-    const body = '<path d="M' + (24 - sw) + ',45.5 C' + (24 - sw) + ',34 ' + (24 - sw * 0.55) + ',28.5 24,28.5 C' + (24 + sw * 0.55) + ',28.5 ' + (24 + sw) + ',34 ' + (24 + sw) + ',45.5 Z"/>';
-    const collar = '<polygon points="24,34 19.5,28.5 28.5,28.5" fill="#FAF9F6"/>';
+    const headGroup = '<g fill="#0B0C0E" transform="translate(24,18) scale(1.2) translate(-24,-18.5)">' + head + hat + '</g>';
+    const body = '<path d="M' + (24 - sw) + ',52 L' + (24 - sw) + ',44.5 C' + (24 - sw) + ',33 ' + (24 - sw * 0.55).toFixed(2) + ',27.5 24,27.5 C' + (24 + sw * 0.55).toFixed(2) + ',27.5 ' + (24 + sw) + ',33 ' + (24 + sw) + ',44.5 L' + (24 + sw) + ',52 Z"/>';
+    const collar = '<polygon points="24,34.5 19.5,27.5 28.5,27.5" fill="#FAF9F6"/>';
 
-    // 顔よりワイドな10×2モザイク帯（ヴィンテージ新聞・レトロ印刷6色／バーコードなし）
+    // 顔中央の暗色9×9円形モザイク＋レトロ金モナコイン風M
+    const fmCells = [];
+    const fmSize = 7.9 / Math.hypot(2.5, 4.5);
+    const fmSizeStr = fmSize.toFixed(3);
+    const fmOx = 24 - 4.5 * fmSize;
+    const fmOy = 17.6 - 4.5 * fmSize;
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 9; c++) {
+        if (FACE_M_CIRCLE_MASK[r].charAt(c) !== 'X') continue;
+        const shade = FACE_M_DARK_PALETTE[(byteAt((r * 9 + c) % 31) + r + c) % FACE_M_DARK_PALETTE.length];
+        fmCells.push('<rect x="' + (fmOx + c * fmSize).toFixed(3) + '" y="' + (fmOy + r * fmSize).toFixed(3) + '" width="' + fmSizeStr + '" height="' + fmSizeStr + '" fill="' + shade + '"/>');
+      }
+    }
+    const faceM = '<circle cx="24" cy="17.6" r="7.9" fill="#0B0C0E"/>' +
+      fmCells.join('') +
+      '<path d="' + FACE_M_PATH + '" fill="#d9a441"/>';
+
+    // 胸位置のワイドな10×2モザイク帯（ヴィンテージ新聞・レトロ印刷6色／バーコードなし）
     const px = [];
-    const cols = 10, rows = 2, mx = 10, my = 15.8, cw = 2.8, ch = 2.6;
+    const cols = 10, rows = 2, mx = 8, my = 36.2, cw = 3.2, ch = 3.4, bd = 0.8;
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const shade = MOSAIC_PALETTE[byteAt(6 + r * cols + c) % MOSAIC_PALETTE.length];
         px.push('<rect x="' + (mx + c * cw).toFixed(1) + '" y="' + (my + r * ch).toFixed(1) + '" width="' + cw + '" height="' + ch + '" fill="' + shade + '"/>');
       }
     }
-    const faceMask = '<rect x="' + (mx - 0.5) + '" y="' + (my - 0.5) + '" width="' + (cols * cw + 1) + '" height="' + (rows * ch + 1) + '" fill="#0B0C0E"/>' + px.join('');
+    const chestMask = '<rect x="' + (mx - bd).toFixed(1) + '" y="' + (my - bd).toFixed(1) + '" width="' + (cols * cw + 2 * bd).toFixed(1) + '" height="' + (rows * ch + 2 * bd).toFixed(1) + '" fill="#0B0C0E"/>' + px.join('');
+
+    const clipId = 'mms-clip-' + h.slice(0, 8) + '-' + (++identiconClipSeq);
+    const inner = '<circle cx="24" cy="24" r="18" fill="none" stroke="#8E9299" stroke-width="2.2" stroke-dasharray="' + ringDash + '" transform="rotate(' + rot + ' 24 24)"/>' +
+      headGroup + '<g fill="#0B0C0E">' + body + '</g>' +
+      collar + faceM + chestMask;
 
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" class="' + escapeAttr(cls) + '" aria-hidden="true">' +
-      '<rect x="2" y="2" width="44" height="44" fill="#FAF9F6" stroke="#0B0C0E" stroke-width="1.6"/>' +
-      '<circle cx="24" cy="24" r="18.5" fill="none" stroke="#8E9299" stroke-width="0.8" stroke-dasharray="' + ringDash + '" transform="rotate(' + rot + ' 24 24)"/>' +
-      '<g fill="#0B0C0E">' + head + hat + body + '</g>' +
-      collar + faceMask + '</svg>';
+      '<defs><clipPath id="' + clipId + '"><rect x="2.4" y="2.4" width="43.2" height="43.2" rx="4.6"/></clipPath></defs>' +
+      '<rect x="2" y="2" width="44" height="44" rx="5" fill="#FAF9F6"/>' +
+      '<g clip-path="url(#' + clipId + ')">' + inner + '</g>' +
+      '<rect x="2" y="2" width="44" height="44" rx="5" fill="none" stroke="#0B0C0E" stroke-width="1.6"/>' +
+      '</svg>';
   }
 
   function makeAchievementSlot(opts) {

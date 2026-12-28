@@ -8,7 +8,7 @@
   - `https://monacoinista.github.io/mms-shared/mms-id.css`
 
 ## 統合されている規格
-1. **検閲シルエットSVG**：頭3種・帽子6種（帽子なし70% / レア5種各6%）・10×2ヴィンテージ新聞6色モザイク帯（`#c84b31`, `#2b5b84`, `#d9a441`, `#3a7d5c`, `#0B0C0E`, `#FAF9F6`）
+1. **検閲シルエットSVG**：角丸フレーム（`rx=5`）・太めランダム破線リング（幅`2.2` / 8ペア不規則）・帽子4種（帽子なし70% / レア3種各10%）・顔暗色9×9モザイク丸（`#0B0C0E`, `#22252a`, `#353940`）＋レトロ金（`#d9a441`）モナコイン風M・胸10×2ヴィンテージ新聞6色モザイク帯（`#c84b31`, `#2b5b84`, `#d9a441`, `#3a7d5c`, `#0B0C0E`, `#FAF9F6`）
 2. **IDメタ＆動的CLASS**：`MMS-XXXX-XXXX`、`DIRECTOR_ADDRESSES`（固定で `史料編纂局長`）、共通8実績ベースの `computeDynamicClass(achs, addr)`
 3. **共通8実績＋全体ランク枠**：`visit` / `cross` / `articles` / `matome` / `card` / `issue` / `tip` / `jan1`（銅=1 / 銀=2 / 金=3、`STANDARD` 0 / `BRONZE` 1–7 / `SILVER` 8–15 / `GOLD` 16+）
 4. **サイト固有実績の差し込み**：`extraSlots` オプションで追加可能（固有実績は動的 `CLASS` 判定から自動除外されるため、両サイトの `CLASS` が常に一致）

@@ -76,22 +76,24 @@ async function run() {
   assert.strictEqual(MmsId.getIdenticonMeta('').cardNo, 'MMS-5A3C-9E71');
   ok('getIdenticonMeta returns exact cardNo and roleClass');
 
-  // 3. generateIdenticonSvg (20 cells, vintage 6-color palette, 6 hat variants)
-  const hatCounts = [0, 0, 0, 0, 0, 0];
+  // 3. generateIdenticonSvg (20 cells, vintage 6-color palette, 4 hat states: 70% hatless + 3 rare hats)
+  const hatCounts = [0, 0, 0, 0];
   let allSvg = '';
   for (let i = 0; i < 1000; i++) {
     const h = crypto.createHash('sha256').update('mms-' + i).digest('hex');
     const b1 = parseInt(h.slice(2, 4), 16);
     const b26 = parseInt(h.slice(52, 54), 16);
-    hatCounts[(b1 % 10 < 7) ? 0 : 1 + (b26 % 5)]++;
+    hatCounts[(b1 % 10 < 7) ? 0 : 1 + (b26 % 3)]++;
     const svg = MmsId.generateIdenticonSvg(h, 'test-icon');
-    assert.strictEqual((svg.match(/width="2\.8" height="2\.6"/g) || []).length, 20);
+    assert.strictEqual((svg.match(/width="3\.2" height="3\.4"/g) || []).length, 20);
+    assert.strictEqual(svg.includes('y="4.5"'), false);
+    assert.strictEqual(svg.includes('L37,13 L35,14'), false);
     if (i < 20) allSvg += svg;
   }
   assert.ok(hatCounts[0] > 600 && hatCounts[0] < 800);
-  for (let t = 1; t <= 5; t++) assert.ok(hatCounts[t] > 20);
+  for (let t = 1; t <= 3; t++) assert.ok(hatCounts[t] > 50);
   MmsId.MOSAIC_PALETTE.forEach(c => assert.ok(allSvg.includes(`fill="${c}"`), `Missing color ${c}`));
-  ok('generateIdenticonSvg produces exact 20-cell mosaic, vintage 6 colors & 6 hat variants');
+  ok('generateIdenticonSvg produces exact 20-cell mosaic, vintage 6 colors & 4 hat states (70% hatless + 3 rare hats)');
 
   // 4. computeDynamicClass
   assert.strictEqual(MmsId.computeDynamicClass([], 'MHkDkfafPVGFEzNgzuqMAEBWGB8W4rokar'), '史料編纂局長');
@@ -197,6 +199,49 @@ async function run() {
     assert.ok(css.includes(col), `Missing color in mms-id.css: ${col}`);
   });
   ok('mms-id.css contains exact bronze/silver/gold colors');
+
+  // 11. v1.1.0 rounded frame, dark 9x9 face mosaic + retro-gold Mona M & bold 10x2 chest mosaic
+  assert.strictEqual(MmsId.VERSION, '1.1.0');
+  let hatlessHash = null;
+  let hattedHash = null;
+  let combinedSvgs = '';
+  for (let i = 0; i < 100 && (!hatlessHash || !hattedHash || i < 10); i++) {
+    const h = crypto.createHash('sha256').update('mms-v110-' + i).digest('hex');
+    const b1 = parseInt(h.slice(2, 4), 16);
+    if (b1 % 10 < 7 && !hatlessHash) hatlessHash = h;
+    if (b1 % 10 >= 7 && !hattedHash) hattedHash = h;
+    if (i < 10) combinedSvgs += MmsId.generateIdenticonSvg(h, 'test-icon');
+  }
+  assert.ok(hatlessHash && hattedHash, 'Expected both hatless and hatted sample hashes');
+
+  const clipIds = new Set();
+  [hatlessHash, hatlessHash, hattedHash].forEach(sampleHash => {
+    const svg = MmsId.generateIdenticonSvg(sampleHash, 'test-icon');
+    assert.ok(svg.includes('<rect x="2" y="2" width="44" height="44" rx="5" fill="#FAF9F6"/>'));
+    assert.ok(svg.includes('transform="translate(24,18) scale(1.2) translate(-24,-18.5)"'));
+    assert.ok(svg.includes('<rect x="16.8" y="11.3" width="14.4" height="14.4" rx="3.24"/>'));
+    assert.ok(svg.includes('<circle cx="24" cy="17.6" r="7.9" fill="#0B0C0E"/>'));
+    assert.strictEqual((svg.match(/width="1\.535" height="1\.535"/g) || []).length, 69);
+    assert.ok(svg.includes('M19.79,19.05 L20.87,12.24') && svg.includes('fill="#d9a441"/>'));
+    assert.ok(svg.includes('<rect x="7.2" y="35.4" width="33.6" height="8.4" fill="#0B0C0E"/>'));
+    assert.strictEqual((svg.match(/width="3\.2" height="3\.4"/g) || []).length, 20);
+    assert.ok(svg.includes('y="36.2"') && svg.includes('y="39.6"'));
+    assert.ok(svg.includes('stroke="#8E9299" stroke-width="2.2"'));
+    const dm = svg.match(/stroke-dasharray="([^"]+)"/);
+    assert.ok(dm && dm[1].split(' ').length === 16, 'Expected 16-number irregular random ring dash');
+    const cm = svg.match(/id="(mms-clip-[0-9a-f]{8}-\d+)"/);
+    assert.ok(cm, 'Expected unique clipPath id');
+    assert.strictEqual(clipIds.has(cm[1]), false, `Duplicate clip id ${cm[1]}`);
+    clipIds.add(cm[1]);
+    assert.ok(svg.includes(`url(#${cm[1]})`));
+  });
+  const dA = MmsId.generateIdenticonSvg(hatlessHash, 'test-icon').match(/stroke-dasharray="([^"]+)"/)[1];
+  const dB = MmsId.generateIdenticonSvg(hattedHash, 'test-icon').match(/stroke-dasharray="([^"]+)"/)[1];
+  assert.notStrictEqual(dA, dB, 'Expected distinct ring dash patterns for different hashes');
+  ['#0B0C0E', '#22252a', '#353940'].forEach(col => {
+    assert.ok(combinedSvgs.includes(`fill="${col}"`), `Missing dark face mosaic tone ${col}`);
+  });
+  ok('generateIdenticonSvg renders rounded frame, random thick ring, dark 9x9 face mosaic + retro-gold Mona M & bold 10x2 chest mosaic');
 
   console.log(`\nALL ${passed} TESTS PASSED`);
 }
