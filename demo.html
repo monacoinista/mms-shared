@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>mms-shared プレビュー（IDカード・シルエット一覧）</title>
+  <link rel="stylesheet" href="./mms-id.css" />
+  <style>
+    body {
+      margin: 0;
+      padding: 20px 14px 40px;
+      background: #f5f2eb;
+      color: #0B0C0E;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .wrap {
+      max-width: 780px;
+      margin: 0 auto;
+    }
+    h1 {
+      font-size: 1.2rem;
+      margin: 0 0 6px;
+    }
+    p.lead {
+      margin: 0 0 16px;
+      font-size: 0.84rem;
+      color: #4c5056;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+      align-items: center;
+    }
+    .controls input {
+      flex: 1;
+      min-width: 220px;
+      padding: 7px 10px;
+      border: 1px solid #0B0C0E;
+      font-family: ui-monospace, monospace;
+      font-size: 0.82rem;
+      background: #fff;
+    }
+    .controls button {
+      padding: 7px 11px;
+      border: 1px solid #0B0C0E;
+      background: #fff;
+      color: #0B0C0E;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .controls button.is-on {
+      background: #0B0C0E;
+      color: #FAF9F6;
+    }
+    .gallery {
+      margin-top: 22px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+      gap: 10px;
+    }
+    .gal-item {
+      text-align: center;
+      font-size: 0.68rem;
+      color: #4c5056;
+    }
+    .gal-item svg {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 4px;
+      display: block;
+    }
+    .palette-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .swatch {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid #ccc;
+      background: #fff;
+      padding: 4px 8px;
+      font-family: ui-monospace, monospace;
+      font-size: 0.72rem;
+    }
+    .swatch i {
+      width: 14px;
+      height: 14px;
+      display: inline-block;
+      border: 1px solid #0B0C0E;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>mms-shared v1.0.0 プレビュー</h1>
+    <p class="lead">にすた史料編纂局（n-ista.org）＆ モナタイムズ（portal.n-ista.org）統一規格のIDカード・実績ランク枠・ヴィンテージ6色モザイク確認画面です。</p>
+
+    <div class="controls">
+      <input id="addr-input" type="text" value="MVNkntjWCTEWJYyjZaLfztopgC6mMxjTyW" />
+      <button type="button" onclick="setDirector()">局長アドレス</button>
+      <button type="button" data-preset="standard" onclick="setPreset('standard')">STANDARD</button>
+      <button type="button" data-preset="bronze" onclick="setPreset('bronze')">BRONZE</button>
+      <button type="button" data-preset="silver" class="is-on" onclick="setPreset('silver')">SILVER</button>
+      <button type="button" data-preset="gold" onclick="setPreset('gold')">GOLD</button>
+    </div>
+
+    <div id="card-preview" class="mms-id-card-slot"></div>
+
+    <h2 style="font-size:0.95rem; margin:20px 0 6px;">モザイク配色パレット（ヴィンテージ新聞6色）</h2>
+    <div id="palette-row" class="palette-row"></div>
+
+    <h2 style="font-size:0.95rem; margin:20px 0 6px;">検閲シルエット サンプル（帽子6種含むランダム16件）</h2>
+    <div id="gallery" class="gallery"></div>
+  </div>
+
+  <script src="./mms-id.js"></script>
+  <script>
+    const PRESETS = {
+      standard: { portalDays: 0, archiveDays: 0, blogCount: 0, matomeCount: 0, tipCount: 0, heldCount: 0, issuedCount: 0, jan1Attended: false },
+      bronze:   { portalDays: 2, archiveDays: 0, blogCount: 4, matomeCount: 1, tipCount: 0, heldCount: 5, issuedCount: 0, jan1Attended: false },
+      silver:   { portalDays: 5, archiveDays: 3, blogCount: 16, matomeCount: 4, tipCount: 1, heldCount: 34, issuedCount: 1, jan1Attended: false },
+      gold:     { portalDays: 14, archiveDays: 20, blogCount: 55, matomeCount: 8, tipCount: 10, heldCount: 140, issuedCount: 22, jan1Attended: true },
+    };
+    let currentPreset = 'silver';
+
+    function setDirector() {
+      document.getElementById('addr-input').value = 'MHkDkfafPVGFEzNgzuqMAEBWGB8W4rokar';
+      draw();
+    }
+    function setPreset(name) {
+      currentPreset = name;
+      document.querySelectorAll('[data-preset]').forEach(b => b.classList.toggle('is-on', b.dataset.preset === name));
+      draw();
+    }
+    async function draw() {
+      const addr = document.getElementById('addr-input').value.trim();
+      const hex = await MmsId.sha256HexShort(addr);
+      const p = PRESETS[currentPreset];
+      const extraSlots = [
+        { id: 'schedule', label: '番組表資格', tier: (p.portalDays >= 7 || p.heldCount >= 5) ? 2 : 0, name: (p.portalDays >= 7 || p.heldCount >= 5) ? '番組表登録可' : '番組表資格', tooltip: 'ポータル固有実績サンプル', insertBefore: 'jan1' }
+      ];
+      document.getElementById('card-preview').innerHTML = MmsId.renderIdCardHtml({
+        addr,
+        hex,
+        ctx: p,
+        extraSlots,
+        statsCells: [
+          { label: 'モナタイムズ (portal)', value: p.portalDays + ' 日' },
+          { label: '史料編纂局 (n-ista.org)', value: p.archiveDays ? (p.archiveDays * 2) + ' 回（' + p.archiveDays + ' 日）' : '—' },
+          { label: '記録ブログ / まとめ', value: p.blogCount + ' 記事（まとめ ' + p.matomeCount + '/8）' },
+          { label: 'モナカード保有 / 発行', value: p.heldCount + ' 種 / ' + p.issuedCount + ' 件' },
+        ]
+      });
+    }
+
+    document.getElementById('addr-input').addEventListener('input', draw);
+    document.getElementById('palette-row').innerHTML = MmsId.MOSAIC_PALETTE.map(c => '<span class="swatch"><i style="background:' + c + '"></i>' + c + '</span>').join('');
+    (async () => {
+      const gal = [];
+      for (let i = 0; i < 16; i++) {
+        const h = await MmsId.sha256HexShort('mms-demo-' + i);
+        const m = MmsId.getIdenticonMeta(h);
+        gal.push('<div class="gal-item">' + MmsId.generateIdenticonSvg(h, '') + '<div>' + m.cardNo.slice(4, 8) + '</div></div>');
+      }
+      document.getElementById('gallery').innerHTML = gal.join('');
+      draw();
+    })();
+  </script>
+</body>
+</html>

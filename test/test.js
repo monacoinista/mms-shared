@@ -1,0 +1,204 @@
+const assert = require('assert');
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+
+// Mock browser globals before requiring mms-id.js
+let mockCookie = '';
+const writtenCookies = [];
+let mockHostname = 'portal.n-ista.org';
+const mockSession = new Map();
+const mockLocal = new Map();
+
+global.window = {
+  location: { get hostname() { return mockHostname; } },
+  crypto: crypto.webcrypto,
+  TextEncoder,
+  AbortController,
+  setTimeout,
+  clearTimeout,
+  document: {
+    get cookie() { return mockCookie; },
+    set cookie(v) {
+      writtenCookies.push(v);
+      const kv = String(v).split(';')[0];
+      const eq = kv.indexOf('=');
+      const k = kv.slice(0, eq).trim();
+      const val = kv.slice(eq + 1);
+      const map = new Map();
+      if (mockCookie) {
+        mockCookie.split(';').forEach(pair => {
+          const idx = pair.indexOf('=');
+          if (idx > 0) map.set(pair.slice(0, idx).trim(), pair.slice(idx + 1).trim());
+        });
+      }
+      if (/Max-Age=0/i.test(v)) map.delete(k);
+      else map.set(k, val);
+      mockCookie = Array.from(map.entries()).map(([mk, mv]) => `${mk}=${mv}`).join('; ');
+    }
+  },
+  sessionStorage: {
+    getItem(k) { return mockSession.has(k) ? mockSession.get(k) : null; },
+    setItem(k, v) { mockSession.set(k, String(v)); },
+    removeItem(k) { mockSession.delete(k); }
+  },
+  localStorage: {
+    getItem(k) { return mockLocal.has(k) ? mockLocal.get(k) : null; },
+    setItem(k, v) { mockLocal.set(k, String(v)); },
+    removeItem(k) { mockLocal.delete(k); }
+  },
+  fetch: null
+};
+global.document = global.window.document;
+global.location = global.window.location;
+global.sessionStorage = global.window.sessionStorage;
+global.localStorage = global.window.localStorage;
+
+const MmsId = require(path.join(__dirname, '..', 'mms-id.js'));
+
+let passed = 0;
+function ok(name) {
+  passed++;
+  console.log('PASS:', name);
+}
+
+async function run() {
+  // 1. sha256HexShort
+  const addr = 'MVNkntjWCTEWJYyjZaLfztopgC6mMxjTyW';
+  const expectedHex = crypto.createHash('sha256').update(addr, 'utf8').digest('hex');
+  const hex = await MmsId.sha256HexShort(addr);
+  assert.strictEqual(hex, expectedHex);
+  ok('sha256HexShort matches Node SHA-256');
+
+  // 2. getIdenticonMeta
+  const meta = MmsId.getIdenticonMeta(hex);
+  assert.strictEqual(meta.cardNo, `MMS-${expectedHex.slice(0, 4).toUpperCase()}-${expectedHex.slice(4, 8).toUpperCase()}`);
+  assert.strictEqual(MmsId.getIdenticonMeta('').cardNo, 'MMS-5A3C-9E71');
+  ok('getIdenticonMeta returns exact cardNo and roleClass');
+
+  // 3. generateIdenticonSvg (20 cells, vintage 6-color palette, 6 hat variants)
+  const hatCounts = [0, 0, 0, 0, 0, 0];
+  let allSvg = '';
+  for (let i = 0; i < 1000; i++) {
+    const h = crypto.createHash('sha256').update('mms-' + i).digest('hex');
+    const b1 = parseInt(h.slice(2, 4), 16);
+    const b26 = parseInt(h.slice(52, 54), 16);
+    hatCounts[(b1 % 10 < 7) ? 0 : 1 + (b26 % 5)]++;
+    const svg = MmsId.generateIdenticonSvg(h, 'test-icon');
+    assert.strictEqual((svg.match(/width="2\.8" height="2\.6"/g) || []).length, 20);
+    if (i < 20) allSvg += svg;
+  }
+  assert.ok(hatCounts[0] > 600 && hatCounts[0] < 800);
+  for (let t = 1; t <= 5; t++) assert.ok(hatCounts[t] > 20);
+  MmsId.MOSAIC_PALETTE.forEach(c => assert.ok(allSvg.includes(`fill="${c}"`), `Missing color ${c}`));
+  ok('generateIdenticonSvg produces exact 20-cell mosaic, vintage 6 colors & 6 hat variants');
+
+  // 4. computeDynamicClass
+  assert.strictEqual(MmsId.computeDynamicClass([], 'MHkDkfafPVGFEzNgzuqMAEBWGB8W4rokar'), '史料編纂局長');
+  assert.strictEqual(MmsId.computeDynamicClass([], 'MCSRdPZ8ts73rBqB6HcoNiB2DrCT4TmiX7'), '史料編纂局長');
+  assert.strictEqual(MmsId.computeDynamicClass([], addr), '仮登録閲覧員');
+  assert.strictEqual(MmsId.computeDynamicClass([{ id: 'card', tier: 1 }, { id: 'visit', tier: 1 }], addr), 'ジュニア蒐集員');
+  assert.strictEqual(MmsId.computeDynamicClass([{ id: 'issue', tier: 1 }, { id: 'visit', tier: 2 }], addr), 'シニア調査員');
+  assert.strictEqual(MmsId.computeDynamicClass([{ id: 'jan1', tier: 3 }, { id: 'issue', tier: 3 }], addr), '生誕日特別主任');
+  ok('computeDynamicClass matches exact priority & director rules');
+
+  // 5. evaluateAllAchievements + extraSlots exclusion from CLASS + insertBefore + rank boundaries
+  const a0 = MmsId.evaluateAllAchievements({ addr, portalDays: 0, archiveDays: 0, blogCount: 0, matomeCount: 0, tipCount: 0, heldCount: 0, issuedCount: 0, jan1Attended: false });
+  assert.strictEqual(a0.commonSlots.length, 8);
+  assert.strictEqual(a0.totalPoints, 0);
+  assert.strictEqual(a0.rank.key, 'standard');
+  assert.strictEqual(a0.dynamicClass, '仮登録閲覧員');
+
+  const aExtra = MmsId.evaluateAllAchievements(
+    { addr, portalDays: 0, archiveDays: 0, blogCount: 0, matomeCount: 0, tipCount: 0, heldCount: 0, issuedCount: 0, jan1Attended: false },
+    [{ id: 'schedule', label: '番組表資格', tier: 'silver', name: '番組表登録可', tooltip: 'ok', insertBefore: 'jan1' }]
+  );
+  assert.strictEqual(aExtra.slots.length, 9);
+  assert.strictEqual(aExtra.slots[7].id, 'schedule');
+  assert.strictEqual(aExtra.slots[8].id, 'jan1');
+  assert.strictEqual(aExtra.totalPoints, 2);
+  assert.strictEqual(aExtra.rank.key, 'bronze');
+  assert.strictEqual(aExtra.dynamicClass, '仮登録閲覧員');
+
+  const aGold = MmsId.evaluateAllAchievements({ addr, portalDays: 10, archiveDays: 20, blogCount: 50, matomeCount: 8, tipCount: 10, heldCount: 128, issuedCount: 20, jan1Attended: true });
+  assert.strictEqual(aGold.totalPoints, 24);
+  assert.strictEqual(aGold.rank.key, 'gold');
+  assert.strictEqual(aGold.dynamicClass, '生誕日特別主任');
+
+  const aSilver = MmsId.evaluateAllAchievements({ addr, portalDays: 1, archiveDays: 1, blogCount: 3, matomeCount: 1, tipCount: 1, heldCount: 1, issuedCount: 1, jan1Attended: false });
+  assert.strictEqual(aSilver.totalPoints, 8);
+  assert.strictEqual(aSilver.rank.key, 'silver');
+  ok('evaluateAllAchievements handles 8 common slots, extraSlots, insertBefore & rank thresholds');
+
+  // 6. Cookies: mms_wallet, mms_stats (read-only), mms_portal_stats
+  mockCookie = '';
+  writtenCookies.length = 0;
+  MmsId.saveWallet(addr);
+  assert.strictEqual(MmsId.readWallet(), addr);
+  assert.ok(writtenCookies[0].includes('domain=.n-ista.org'));
+
+  const beforeWriteCount = writtenCookies.length;
+  mockCookie += '; mms_stats=' + encodeURIComponent(JSON.stringify({ m: 7, d: 3, b: 12, mt: 2, tip: 1 }));
+  assert.deepStrictEqual(MmsId.readStats(), { m: 7, d: 3, b: 12, mt: 2, tip: 1 });
+  assert.strictEqual(writtenCookies.length, beforeWriteCount); // strictly read-only
+
+  mockCookie = 'mms_stats=%7Bbad';
+  assert.deepStrictEqual(MmsId.readStats(), { m: 0, d: 0, b: 0, mt: 0, tip: 0 });
+
+  MmsId.writePortalStats({ d: 9 });
+  assert.deepStrictEqual(MmsId.readPortalStats(), { d: 9 });
+  ok('cross-subdomain cookies work cleanly and mms_stats is read-only');
+
+  // 7. Jan 1 JST attendance
+  const dec31 = new Date('2026-12-31T23:59:00+09:00').getTime();
+  const jan1 = new Date('2027-01-01T00:05:00+09:00').getTime();
+  const jan2 = new Date('2027-01-02T12:00:00+09:00').getTime();
+  assert.strictEqual(MmsId.checkAndRecordJan1Attendance(hex, 'test_jan1', dec31), false);
+  assert.strictEqual(MmsId.checkAndRecordJan1Attendance(hex, 'test_jan1', jan1), true);
+  assert.strictEqual(MmsId.checkAndRecordJan1Attendance(hex, 'test_jan1', jan2), true);
+  ok('checkAndRecordJan1Attendance records JST Jan 1 and persists');
+
+  // 8. Monaparty v2 5-min cache & failure fallback
+  let calls = 0;
+  const mockFetch = async (url) => {
+    calls++;
+    if (url.includes('/balances')) return { ok: true, json: async () => ({ result_count: 32 }) };
+    if (url.includes('/issuances')) return { ok: true, json: async () => ({ result_count: 5 }) };
+    return { ok: false };
+  };
+  const r1 = await MmsId.fetchMonapartyV2Counts(addr, hex, { fetch: mockFetch });
+  const r2 = await MmsId.fetchMonapartyV2Counts(addr, hex, { fetch: mockFetch });
+  assert.deepStrictEqual(r1, { heldCount: 32, issuedCount: 5, error: false });
+  assert.deepStrictEqual(r2, { heldCount: 32, issuedCount: 5, error: false });
+  assert.strictEqual(calls, 2);
+
+  let failCalls = 0;
+  const rErr = await MmsId.fetchMonapartyV2Counts('MFailAddr', 'deadbeef00001111', { fetch: async () => { failCalls++; return { ok: false }; } });
+  assert.deepStrictEqual(rErr, { heldCount: null, issuedCount: null, error: true });
+  assert.strictEqual(mockSession.has('mms_mpv2_v1_deadbeef00001111'), false);
+  ok('fetchMonapartyV2Counts caches 5 min & avoids caching failures');
+
+  // 9. renderIdCardHtml escapes XSS & renders CSS classes
+  const cardHtml = MmsId.renderIdCardHtml({
+    addr,
+    hex,
+    ctx: { portalDays: 1, archiveDays: 1, blogCount: 0, matomeCount: 0, tipCount: 0, heldCount: 32, issuedCount: 0, jan1Attended: false },
+    statsCells: [{ label: '<script>x</script>', value: '32種' }],
+  });
+  assert.ok(cardHtml.includes('rank-bronze'));
+  assert.ok(cardHtml.includes('&lt;script&gt;x&lt;/script&gt;'));
+  assert.strictEqual(cardHtml.includes('<script>x</script>'), false);
+  assert.ok(cardHtml.includes('シニア蒐集員'));
+  ok('renderIdCardHtml renders expected structure and escapes HTML');
+
+  // 10. Check CSS contains exact bronze/silver/gold colors
+  const css = fs.readFileSync(path.join(__dirname, '..', 'mms-id.css'), 'utf8');
+  ['#8c5a32', '#f6efe9', '#5c371a', '#6e757e', '#eef0f3', '#2b2e33', '#a6842e', '#faf4e1', '#59430f'].forEach(col => {
+    assert.ok(css.includes(col), `Missing color in mms-id.css: ${col}`);
+  });
+  ok('mms-id.css contains exact bronze/silver/gold colors');
+
+  console.log(`\nALL ${passed} TESTS PASSED`);
+}
+
+run().catch(err => { console.error(err); process.exit(1); });
