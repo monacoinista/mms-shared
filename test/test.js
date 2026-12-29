@@ -241,8 +241,8 @@ async function run() {
   });
   ok('mms-id.css contains exact bronze/silver/gold colors');
 
-  // 11. v1.3.0 rounded frame, dark 9x9 face mosaic + retro-gold Mona M & bold 10x2 chest mosaic
-  assert.strictEqual(MmsId.VERSION, '1.3.0');
+  // 11. v1.4.0 rounded frame, dark 9x9 face mosaic + retro-gold Mona M & bold 10x2 chest mosaic
+  assert.strictEqual(MmsId.VERSION, '1.4.0');
   let hatlessHash = null;
   let hattedHash = null;
   let combinedSvgs = '';
@@ -298,6 +298,54 @@ async function run() {
   assert.strictEqual(MmsId.downloadIdenticonSvg(hex), false);
   assert.strictEqual(await MmsId.downloadIdenticonPng(hex, 512), false);
   ok('getIdenticonStandaloneSvg clamps sizes, preserves identicon layers & download helpers degrade safely headless');
+
+  // 13. v1.4.0 neutral avatar styles (monaa / coin / mosaic) & exact tuned parameters
+  const monaaSvg = MmsId.generateMonaaSvg(hex, 'n-monaa');
+  assert.ok(monaaSvg.includes('rx="7.00"'));
+  assert.ok(monaaSvg.includes('stroke-width="3.00"'));
+  assert.ok(monaaSvg.includes('transform="translate(24,30.20) scale(0.88) translate(-24,-27)"'));
+  assert.ok(monaaSvg.includes('L20.6,15.6 L27.4,15.6'));
+  assert.ok(monaaSvg.includes('stroke-width="0.80"'));
+  assert.ok(MmsId.generateMonaaSvg(hex, 'n-monaa', 'circle').includes('<circle cx="24" cy="24" r="22.8"/>'));
+  assert.ok(MmsId.generateMonaaSvg(hex, 'n-monaa', 'square').includes('rx="0.00"'));
+
+  const coinSvg = MmsId.generateCoinSvg(hex, 'n-coin');
+  assert.ok(coinSvg.includes('r="22.40"'));
+  assert.ok(coinSvg.includes('r="9.70"'));
+  assert.ok(coinSvg.includes('M17.4,29.1'));
+
+  const mosaicSvg = MmsId.generateMosaicSvg(hex, 'n-mosaic');
+  assert.ok(mosaicSvg.includes('rx="0"'));
+  assert.ok(mosaicSvg.includes('r="9.50"') && mosaicSvg.includes('fill-opacity="0.65"'));
+  assert.ok(mosaicSvg.includes('scale(0.94)'));
+  assert.ok(mosaicSvg.includes('stroke-width="1.40"'));
+  assert.ok(MmsId.generateMosaicSvg(hex, 'n-mosaic', 'circle').includes('<circle cx="24" cy="24" r="22.4"/>'));
+
+  const saMonaa = MmsId.getIdenticonStandaloneSvg(hex, 512, { style: 'monaa' });
+  assert.ok(saMonaa.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<svg '));
+  assert.ok(saMonaa.includes('width="512" height="512"'));
+  assert.ok(saMonaa.includes('rx="7.00"'));
+  assert.strictEqual(MmsId.generateAvatarSvg(hex, { style: 'unknown' }).includes('mms-clip-'), true);
+  assert.deepStrictEqual(MmsId.AVATAR_STYLES, ['archive', 'monaa', 'coin', 'mosaic']);
+  ok('generateMonaaSvg / generateCoinSvg / generateMosaicSvg / generateAvatarSvg match tuned parameters');
+
+  // 14. Standalone mms-avatar.js & 100% SVG parity with mms-id.js
+  const MmsAvatar = require(path.join(__dirname, '..', 'mms-avatar.js'));
+  assert.strictEqual(MmsAvatar.VERSION, '1.4.0');
+  assert.strictEqual(await MmsAvatar.sha256Hex(addr), expectedHex);
+  assert.strictEqual(MmsAvatar.getCardNo(hex), meta.cardNo);
+  const normalizeSvg = s => s
+    .replace(/id="mms-[^"]+"/g, 'id="CLIP"')
+    .replace(/url\(#mms-[^)]+\)/g, 'url(#CLIP)')
+    .replace(/class="[^"]*"/g, 'class="CLS"');
+  ['monaa', 'coin', 'mosaic', 'archive'].forEach(st => {
+    const a = normalizeSvg(MmsId.generateAvatarSvg(hex, { style: st, cssClass: 'x' }));
+    const b = normalizeSvg(MmsAvatar.generateSvg(hex, { variant: st, cssClass: 'y' }));
+    assert.strictEqual(a, b, `SVG parity mismatch for style=${st}`);
+  });
+  assert.strictEqual(MmsAvatar.downloadSvg(hex), false);
+  assert.strictEqual(await MmsAvatar.downloadPng(hex, 512), false);
+  ok('mms-avatar.js matches mms-id.js across all 4 styles & degrades safely headless');
 
   console.log(`\nALL ${passed} TESTS PASSED`);
 }

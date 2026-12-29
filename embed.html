@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>モナコイン共通アバター 埋め込みコード生成 | mms-shared</title>
+  <style>
+    :root {
+      --bg: #f5f2eb;
+      --card: #faf9f6;
+      --ink: #0b0c0e;
+      --muted: #555961;
+      --line: #d4d0c7;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px 14px 48px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: system-ui, -apple-system, sans-serif;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; }
+    header {
+      border-bottom: 2px solid var(--ink);
+      padding-bottom: 10px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+    h1 { font-size: 1.25rem; margin: 0; letter-spacing: 0.02em; }
+    .sub-links { font-size: 0.78rem; display: flex; gap: 12px; }
+    .sub-links a { color: var(--ink); font-weight: 600; }
+    p.lead { margin: 0 0 18px; font-size: 0.85rem; color: var(--muted); }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--ink);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .panel-title {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin: 0 0 12px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .input-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .input-row input[type="text"] {
+      flex: 1;
+      min-width: 220px;
+      padding: 8px 10px;
+      border: 1px solid var(--ink);
+      background: #fff;
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 0.82rem;
+    }
+    .btn {
+      appearance: none;
+      padding: 7px 11px;
+      border: 1px solid var(--ink);
+      background: #fff;
+      color: var(--ink);
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn:hover { background: #ece9e0; }
+    .btn.is-on, .btn.is-primary { background: var(--ink); color: #faf9f6; }
+    .btn.is-primary:hover { background: #262930; }
+
+    .style-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    @media (max-width: 640px) {
+      .style-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .style-card {
+      border: 1.5px solid var(--line);
+      background: #fff;
+      padding: 12px 8px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      text-align: center;
+      color: var(--ink);
+    }
+    .style-card.is-on {
+      border-color: var(--ink);
+      box-shadow: inset 0 0 0 1px var(--ink);
+      background: #fcfbf7;
+    }
+    .style-card .svg-wrap { width: 68px; height: 68px; }
+    .style-card .svg-wrap svg { width: 100%; height: 100%; display: block; }
+    .style-card-name { font-family: var(--mono); font-size: 0.76rem; font-weight: 700; }
+    .style-card-desc { font-size: 0.7rem; color: var(--muted); }
+
+    .preview-layout {
+      display: grid;
+      grid-template-columns: 240px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 680px) {
+      .preview-layout { grid-template-columns: 1fr; }
+    }
+    .stage {
+      border: 1px solid var(--line);
+      padding: 18px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .stage.bg-light { background: #ffffff; color: #14171c; }
+    .stage.bg-paper { background: #f5f2eb; color: #14171c; }
+    .stage.bg-dark  { background: #111318; color: #f0f2f5; border-color: #2d323d; }
+    .size-strip {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(128,128,128,0.25);
+      width: 100%;
+    }
+    .size-item { display: flex; flex-direction: column; align-items: center; gap: 3px; font-family: var(--mono); font-size: 0.68rem; opacity: 0.8; }
+
+    .opts-grid { display: flex; flex-direction: column; gap: 10px; font-size: 0.8rem; }
+    .opt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .opt-label { min-width: 96px; font-size: 0.74rem; color: var(--muted); font-weight: 700; }
+    .meta-strip {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: var(--muted);
+      padding: 8px 10px;
+      background: #f1eee7;
+      border: 1px solid var(--line);
+      word-break: break-all;
+    }
+
+    .code-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    pre.code-box {
+      margin: 0;
+      padding: 12px;
+      background: #14171c;
+      color: #f4f5f7;
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+      line-height: 1.5;
+    }
+    .copy-bar {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .toast { font-weight: 700; color: #2f7d57; opacity: 0; transition: opacity 0.2s; }
+    .toast.is-show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>モナコイン共通アバター 埋め込みコード生成</h1>
+      <div class="sub-links">
+        <a href="./demo.html">IDカードデモ</a>
+        <a href="https://github.com/monacoinista/mms-shared" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+    </header>
+    <p class="lead">
+      任意のモナコインアドレス（または SHA-256 ハッシュ）から、どの外部サイトでも同一絵柄になる軽量アバターSVGを生成します。
+      外部依存ゼロの <code>mms-avatar.js</code>（<code>&lt;mms-avatar&gt;</code>）を2行貼るだけで導入でき、PNG / SVG 画像の直接ダウンロードにも対応しています。
+    </p>
+
+    <!-- Step 1: Address & Style -->
+    <section class="panel">
+      <div class="panel-title">
+        <span>1. アドレス入力 &amp; スタイル選択</span>
+        <span id="id-badge-top">NO. MMS-258F-5353</span>
+      </div>
+      <div class="input-row">
+        <input id="addr-input" type="text" value="MHkDkfafPVGFEzNgzuqMAEBWGB8W4rokar" placeholder="モナコインアドレス（M...）または SHA-256 ハッシュ" />
+        <button type="button" class="btn" id="btn-director">局長例</button>
+        <button type="button" class="btn" id="btn-sample">一般例</button>
+        <button type="button" class="btn" id="btn-random">ランダム</button>
+      </div>
+      <div class="style-grid" id="style-grid"></div>
+    </section>
+
+    <!-- Step 2: Live Preview & Options -->
+    <section class="panel">
+      <div class="panel-title">
+        <span>2. プレビュー &amp; 表示オプション</span>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn" id="btn-dl-png">512px PNG保存</button>
+          <button type="button" class="btn" id="btn-dl-svg">SVG保存</button>
+        </div>
+      </div>
+      <div class="preview-layout">
+        <div class="stage bg-light" id="preview-stage">
+          <div id="live-component-slot"></div>
+          <div class="size-strip" id="size-strip"></div>
+        </div>
+        <div class="opts-grid">
+          <div class="opt-row">
+            <span class="opt-label">表示サイズ</span>
+            <div id="size-btns" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
+          </div>
+          <div class="opt-row">
+            <span class="opt-label">外形クリップ</span>
+            <div id="shape-btns" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
+          </div>
+          <div class="opt-row">
+            <span class="opt-label">背景テスト</span>
+            <div id="bg-btns" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
+          </div>
+          <div class="opt-row">
+            <span class="opt-label">オプション</span>
+            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
+              <input type="checkbox" id="chk-label" /> ID番号（MMS-XXXX-XXXX）を横に添える
+            </label>
+          </div>
+          <div class="opt-row">
+            <span class="opt-label">プライバシー</span>
+            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
+              <input type="checkbox" id="chk-hash-only" /> 生アドレスを埋め込まず SHA-256 ハッシュ指定にする
+            </label>
+          </div>
+          <div class="meta-strip" id="hash-readout"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step 3: Embed Code -->
+    <section class="panel">
+      <div class="panel-title">
+        <span>3. 埋め込みコード（コピペ用）</span>
+        <span class="toast" id="copy-toast">クリップボードにコピーしました</span>
+      </div>
+      <div class="code-tabs" id="code-tabs">
+        <button type="button" class="btn is-on" data-tab="wc">&lt;mms-avatar&gt;（推奨・2行）</button>
+        <button type="button" class="btn" data-tab="data">data属性（カスタムタグ不可環境）</button>
+        <button type="button" class="btn" data-tab="svg">インライン静的SVG（JS不要）</button>
+      </div>
+      <pre class="code-box" id="code-box"></pre>
+      <div class="copy-bar">
+        <span id="code-hint">Web Component（Shadow DOM隔離）により外部サイトのCSSと干渉しません。</span>
+        <button type="button" class="btn is-primary" id="btn-copy-code">コードをコピー</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="./mms-avatar.js"></script>
+  <script>
+  (function () {
+    'use strict';
+
+    const CDN_SCRIPT = 'https://monacoinista.github.io/mms-shared/mms-avatar.js';
+    const STYLE_META = [
+      { key: 'monaa',   name: 'monaa',   desc: '破線モナー（標準・中立）' },
+      { key: 'coin',    name: 'coin',    desc: '丸コイン紋章（中立）' },
+      { key: 'mosaic',  name: 'mosaic',  desc: '幾何学モザイク（中立）' },
+      { key: 'archive', name: 'archive', desc: '史料編纂局シルエット' },
+    ];
+    const SIZES = [24, 32, 48, 64, 96, 128];
+    const SHAPES = [
+      { key: '',        label: '標準' },
+      { key: 'square',  label: '正方形' },
+      { key: 'rounded', label: '角丸' },
+      { key: 'circle',  label: '円形' },
+    ];
+    const BGS = [
+      { key: 'light', label: '白' },
+      { key: 'paper', label: '紙' },
+      { key: 'dark',  label: '黒' },
+    ];
+
+    const state = {
+      variant: 'monaa',
+      size: 64,
+      shape: '',
+      bg: 'light',
+      label: false,
+      hashOnly: false,
+      codeTab: 'wc',
+      hex: '',
+    };
+
+    function isHexHashInput(v) {
+      return /^[0-9a-f]{32,64}$/i.test(String(v || '').trim());
+    }
+
+    function buildEmbedCode(inputVal, hex) {
+      const useHash = state.hashOnly || isHexHashInput(inputVal);
+      const idAttrName = useHash ? 'hash' : 'address';
+      const idAttrVal = useHash ? hex : inputVal;
+      const shapeAttr = state.shape ? ' shape="' + state.shape + '"' : '';
+      const labelAttr = state.label ? ' label' : '';
+
+      if (state.codeTab === 'wc') {
+        const varAttr = ' variant="' + state.variant + '"';
+        return '<script src="' + CDN_SCRIPT + '" defer><\/script>\n' +
+          '<mms-avatar ' + idAttrName + '="' + idAttrVal + '"' + varAttr + ' size="' + state.size + '"' + shapeAttr + labelAttr + '></mms-avatar>';
+      }
+      if (state.codeTab === 'data') {
+        const dIdAttr = useHash ? ('data-mms-hash="' + hex + '"') : ('data-mms-avatar="' + inputVal + '"');
+        const dShape = state.shape ? ' data-mms-shape="' + state.shape + '"' : '';
+        const dLabel = state.label ? ' data-mms-label' : '';
+        return '<script src="' + CDN_SCRIPT + '" defer><\/script>\n' +
+          '<span ' + dIdAttr + ' data-mms-variant="' + state.variant + '" data-mms-size="' + state.size + '"' + dShape + dLabel + '></span>';
+      }
+      return MmsAvatar.getStandaloneSvg(hex, state.size, { variant: state.variant, shape: state.shape });
+    }
+
+    function renderButtonRows() {
+      document.getElementById('size-btns').innerHTML = SIZES.map(sz =>
+        '<button type="button" class="btn' + (state.size === sz ? ' is-on' : '') + '" data-size="' + sz + '">' + sz + 'px</button>'
+      ).join('');
+      document.getElementById('shape-btns').innerHTML = SHAPES.map(sh =>
+        '<button type="button" class="btn' + (state.shape === sh.key ? ' is-on' : '') + '" data-shape="' + sh.key + '">' + sh.label + '</button>'
+      ).join('');
+      document.getElementById('bg-btns').innerHTML = BGS.map(bg =>
+        '<button type="button" class="btn' + (state.bg === bg.key ? ' is-on' : '') + '" data-bg="' + bg.key + '">' + bg.label + '</button>'
+      ).join('');
+      document.querySelectorAll('#code-tabs [data-tab]').forEach(b => {
+        b.classList.toggle('is-on', b.dataset.tab === state.codeTab);
+      });
+    }
+
+    async function render() {
+      renderButtonRows();
+      const raw = document.getElementById('addr-input').value.trim() || 'MHkDkfafPVGFEzNgzuqMAEBWGB8W4rokar';
+      const hex = isHexHashInput(raw) ? raw.toLowerCase().padEnd(64, '0') : await MmsAvatar.sha256Hex(raw);
+      state.hex = hex;
+      const cardNo = MmsAvatar.getCardNo(hex);
+
+      document.getElementById('id-badge-top').textContent = 'NO. ' + cardNo;
+      document.getElementById('hash-readout').textContent = 'ID: ' + cardNo + ' / SHA-256: ' + hex.slice(0, 32) + '…';
+
+      document.getElementById('style-grid').innerHTML = STYLE_META.map(m =>
+        '<button type="button" class="style-card' + (state.variant === m.key ? ' is-on' : '') + '" data-variant="' + m.key + '">' +
+          '<div class="svg-wrap">' + MmsAvatar.generateSvg(hex, { variant: m.key, shape: state.shape, cssClass: '' }) + '</div>' +
+          '<div class="style-card-name">' + m.name + '</div>' +
+          '<div class="style-card-desc">' + m.desc + '</div>' +
+        '</button>'
+      ).join('');
+
+      const stage = document.getElementById('preview-stage');
+      stage.className = 'stage bg-' + state.bg;
+      const slot = document.getElementById('live-component-slot');
+      const el = document.createElement('mms-avatar');
+      el.setAttribute('hash', hex);
+      el.setAttribute('variant', state.variant);
+      el.setAttribute('size', String(state.size));
+      if (state.shape) el.setAttribute('shape', state.shape);
+      if (state.label) el.setAttribute('label', '');
+      slot.innerHTML = '';
+      slot.appendChild(el);
+
+      document.getElementById('size-strip').innerHTML = [16, 24, 32, 48].map(sz =>
+        '<div class="size-item">' +
+          MmsAvatar.generateSvg(hex, { variant: state.variant, shape: state.shape, size: sz, cssClass: '' }) +
+          '<span>' + sz + '</span>' +
+        '</div>'
+      ).join('');
+
+      document.getElementById('code-box').textContent = buildEmbedCode(raw, hex);
+      const hints = {
+        wc: 'Web Component（Shadow DOM隔離）により外部サイトのCSSと干渉しません。',
+        data: 'カスタムタグが使えないCMS・ブログでは data-mms-avatar 属性が自動展開されます。',
+        svg: 'JavaScript不要の静的SVG。Markdown・HTML・プロフィールページへそのまま貼れます。',
+      };
+      document.getElementById('code-hint').textContent = hints[state.codeTab];
+    }
+
+    function flashToast(msg) {
+      const el = document.getElementById('copy-toast');
+      el.textContent = msg;
+      el.classList.add('is-show');
+      setTimeout(() => el.classList.remove('is-show'), 1800);
+    }
+
+    document.getElementById('addr-input').addEventListener('input', render);
+    document.getElementById('btn-director').addEventListener('click', () => {
+      document.getElementById('addr-input').value = 'MHkDkfafPVGFEzNgzuqMAEBWGB8W4rokar';
+      render();
+    });
+    document.getElementById('btn-sample').addEventListener('click', () => {
+      document.getElementById('addr-input').value = 'MVNkntjWCTEWJYyjZaLfztopgC6mMxjTyW';
+      render();
+    });
+    document.getElementById('btn-random').addEventListener('click', () => {
+      const chars = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+      let out = 'M';
+      for (let i = 0; i < 33; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      document.getElementById('addr-input').value = out;
+      render();
+    });
+    document.getElementById('style-grid').addEventListener('click', e => {
+      const btn = e.target.closest('[data-variant]');
+      if (!btn) return;
+      state.variant = btn.dataset.variant;
+      render();
+    });
+    document.getElementById('size-btns').addEventListener('click', e => {
+      const btn = e.target.closest('[data-size]');
+      if (!btn) return;
+      state.size = Number(btn.dataset.size);
+      render();
+    });
+    document.getElementById('shape-btns').addEventListener('click', e => {
+      const btn = e.target.closest('[data-shape]');
+      if (!btn) return;
+      state.shape = btn.dataset.shape;
+      render();
+    });
+    document.getElementById('bg-btns').addEventListener('click', e => {
+      const btn = e.target.closest('[data-bg]');
+      if (!btn) return;
+      state.bg = btn.dataset.bg;
+      render();
+    });
+    document.getElementById('chk-label').addEventListener('change', e => {
+      state.label = e.target.checked;
+      render();
+    });
+    document.getElementById('chk-hash-only').addEventListener('change', e => {
+      state.hashOnly = e.target.checked;
+      render();
+    });
+    document.getElementById('code-tabs').addEventListener('click', e => {
+      const btn = e.target.closest('[data-tab]');
+      if (!btn) return;
+      state.codeTab = btn.dataset.tab;
+      render();
+    });
+    document.getElementById('btn-dl-png').addEventListener('click', () => {
+      MmsAvatar.downloadPng(state.hex, 512, null, { variant: state.variant, shape: state.shape });
+    });
+    document.getElementById('btn-dl-svg').addEventListener('click', () => {
+      MmsAvatar.downloadSvg(state.hex, null, { variant: state.variant, shape: state.shape });
+    });
+    document.getElementById('btn-copy-code').addEventListener('click', async () => {
+      const code = document.getElementById('code-box').textContent;
+      try {
+        await navigator.clipboard.writeText(code);
+        flashToast('クリップボードにコピーしました');
+      } catch (_) {
+        const ta = document.createElement('textarea');
+        ta.value = code;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        flashToast('クリップボードにコピーしました');
+      }
+    });
+
+    render();
+  })();
+  </script>
+</body>
+</html>

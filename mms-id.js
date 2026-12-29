@@ -1,6 +1,6 @@
 /*!
- * mms-shared / mms-id.js v1.3.0
- * 統一規格: 検閲シルエットSVG・IDカード・動的CLASS・共通実績エンジン・横断Cookie層・Monaparty v2照会
+ * mms-shared / mms-id.js v1.4.0
+ * 統一規格: 検閲シルエット＆中立モナコインアバターSVG・IDカード・動的CLASS・共通実績エンジン・横断Cookie層・Monaparty v2照会
  * 対象サイト: n-ista.org / portal.n-ista.org（および将来のMMS関連サイト）
  * ビルド不要・外部依存ゼロ（ブラウザでは window.MmsId / Node.js では module.exports）
  */
@@ -15,9 +15,16 @@
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function (root) {
   'use strict';
 
-  const VERSION = '1.3.0';
+  const VERSION = '1.4.0';
   const DEFAULT_GUEST_HASH = '5a3c9e71b2408f6d1a2b3c4d5e6f7081';
+  const AVATAR_STYLES = ['archive', 'monaa', 'coin', 'mosaic'];
   const MOSAIC_PALETTE = ['#c84b31', '#2b5b84', '#d9a441', '#3a7d5c', '#0B0C0E', '#FAF9F6'];
+  const NEUTRAL_PALETTE = ['#d49a2a', '#c84b31', '#2b5b84', '#2f7d57', '#6b4c9a', '#b84a6e', '#2c7a7b', '#b86b27', '#3d5a80', '#5f7161'];
+  const CONFETTI_PALETTE = ['#e05a47', '#ec8c32', '#e4b83b', '#87b844', '#38a169', '#2b9ea8', '#3b82c4', '#4f63b5', '#7c5cbf', '#b4559c', '#d9587a', '#64748b'];
+  const MONAA_BODY_COLORS = ['#FFFFFF', '#FBF4DF', '#EADCC8', '#D3D9E2'];
+  const MONAA_STROKE_TINTS = ['#2D313A', '#2D313A', '#4A3B32', '#4B2E4E', '#2A3F52'];
+  const COIN_M_PATH = 'M17.4,29.1 L19.1,18.6 L24.0,23.8 L28.9,18.6 L30.6,29.1 L27.9,29.1 L27.7,23.5 L24.0,27.8 L20.3,23.5 L20.1,29.1 Z';
+  const MONAA_BODY_PATH = 'M11.0,48.5 C11.4,42.5 12.8,37.8 14.7,34.8 C12.1,32.5 10.95,29.5 10.95,25.5 C10.95,21.0 13.2,16.5 14.2,14.4 L16.0,9.3 Q16.3,8.6 16.9,9.3 L20.6,15.6 L27.4,15.6 L31.1,9.3 Q31.7,8.6 32.0,9.3 L33.8,14.4 C34.8,16.5 37.05,21.0 37.05,25.5 C37.05,29.5 35.9,32.5 33.3,34.8 C35.2,37.8 36.6,42.5 37.0,48.5 Z';
   const FACE_M_DARK_PALETTE = ['#0B0C0E', '#22252a', '#353940'];
   const FACE_M_CIRCLE_MASK = [
     '..XXXXX..',
@@ -220,6 +227,325 @@
       '<g clip-path="url(#' + clipId + ')">' + inner + '</g>' +
       '<rect x="2" y="2" width="44" height="44" rx="5" fill="none" stroke="#0B0C0E" stroke-width="1.6"/>' +
       '</svg>';
+  }
+
+  function makeNeutralByteAt(hexHash) {
+    const h = String(hexHash || DEFAULT_GUEST_HASH).replace(/[^0-9a-f]/gi, '').padEnd(64, '0');
+    return {
+      h: h,
+      byteAt: function (i) {
+        const idx = (i * 2) % (h.length - 1);
+        return parseInt(h.slice(idx, idx + 2), 16) || 0;
+      },
+    };
+  }
+
+  function polarPoint(cx, cy, r, deg) {
+    const rad = (deg - 90) * Math.PI / 180;
+    return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+  }
+
+  function fmt2(n) {
+    return Number(n).toFixed(2);
+  }
+
+  // 中立スタイル1: monaa（白背景・2重ランダム多色円形破線・淡色4色モナー固定シルエット）
+  function generateMonaaSvg(hexHash, cssClass, shape) {
+    const cls = cssClass === undefined ? 'header-wallet-icon' : cssClass;
+    const norm = makeNeutralByteAt(hexHash);
+    const h = norm.h;
+    const byteAt = norm.byteAt;
+    const sh = (shape === 'square' || shape === 'circle' || shape === 'rounded') ? shape : 'rounded';
+    const isCircle = sh === 'circle';
+    const rx = sh === 'square' ? 0 : (sh === 'rounded' ? 7 : 22.8);
+
+    const bodyColor = MONAA_BODY_COLORS[byteAt(0) % MONAA_BODY_COLORS.length];
+    const strokeCol = MONAA_STROKE_TINTS[byteAt(1) % MONAA_STROKE_TINTS.length];
+    const cid = 'mms-monaa-' + h.slice(0, 8) + '-' + (++identiconClipSeq);
+    const clipGeom = isCircle
+      ? '<circle cx="24" cy="24" r="22.8"/>'
+      : '<rect x="1.2" y="1.2" width="45.6" height="45.6" rx="' + fmt2(rx) + '"/>';
+
+    const bgParts = ['<rect x="0" y="0" width="48" height="48" fill="#FFFFFF"/>'];
+    const ringCount = 2;
+    const ringOuterR = 19.4;
+    const ringStep = 3.1;
+    const ringWidth = 3;
+    const segBase = 13;
+    const segGapDeg = 6.5;
+    const ringCy = 24.5;
+
+    for (let k = 0; k < ringCount; k++) {
+      const r = ringOuterR - k * ringStep;
+      const segN = segBase + (ringCount - 1 - k) * 2;
+      const stepDeg = 360 / segN;
+      const rotDeg = (byteAt(2 + k * 3) / 255) * 360;
+      let prevColIdx = -1;
+      for (let s = 0; s < segN; s++) {
+        const seedByte = (byteAt((5 + k * 13 + s * 3) % 31) ^ ((k + 1) * 41 + s * 29)) & 255;
+        const jitter = ((seedByte % 5) - 2) * 1.1;
+        const gap = Math.min(stepDeg * 0.45, Math.max(2.5, segGapDeg));
+        const a1 = rotDeg + s * stepDeg + gap * 0.5;
+        const a2 = rotDeg + (s + 1) * stepDeg - gap * 0.5 + jitter;
+        if (a2 - a1 < 3) continue;
+
+        let colIdx = (seedByte + k * 5 + s * 3) % CONFETTI_PALETTE.length;
+        if (colIdx === prevColIdx) colIdx = (colIdx + 3) % CONFETTI_PALETTE.length;
+        prevColIdx = colIdx;
+        const segCol = CONFETTI_PALETTE[colIdx];
+
+        const p1 = polarPoint(24, ringCy, r, a1);
+        const p2 = polarPoint(24, ringCy, r, a2);
+        const largeArc = (a2 - a1) > 180 ? 1 : 0;
+        bgParts.push(
+          '<path d="M' + fmt2(p1[0]) + ',' + fmt2(p1[1]) + ' A' + fmt2(r) + ',' + fmt2(r) + ' 0 ' + largeArc + ',1 ' + fmt2(p2[0]) + ',' + fmt2(p2[1]) +
+          '" fill="none" stroke="' + segCol + '" stroke-width="' + fmt2(ringWidth) + '" stroke-linecap="butt"/>'
+        );
+      }
+    }
+
+    const faceSvg =
+      '<line x1="15.8" y1="23.2" x2="18.9" y2="21.5" stroke="' + strokeCol + '" stroke-width="1.20" stroke-linecap="round"/>' +
+      '<line x1="29.1" y1="21.5" x2="32.2" y2="23.2" stroke="' + strokeCol + '" stroke-width="1.20" stroke-linecap="round"/>' +
+      '<path d="M21.5,25.2 L24.0,31.6 L26.5,25.2" fill="none" stroke="' + strokeCol + '" stroke-width="1.20" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<line x1="21.8" y1="27.3" x2="26.2" y2="27.3" stroke="' + strokeCol + '" stroke-width="1.10" stroke-linecap="round"/>';
+
+    const monaaGroup =
+      '<g transform="translate(24,30.20) scale(0.88) translate(-24,-27)">' +
+        '<path d="' + MONAA_BODY_PATH + '" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="3.00" stroke-linejoin="round"/>' +
+        '<path d="' + MONAA_BODY_PATH + '" fill="' + bodyColor + '" stroke="' + strokeCol + '" stroke-width="1.15" stroke-linejoin="round"/>' +
+        faceSvg +
+      '</g>';
+
+    const borderGeom = isCircle
+      ? '<circle cx="24" cy="24" r="22.8" fill="none" stroke="#CBD2DC" stroke-width="0.80"/>'
+      : '<rect x="1.2" y="1.2" width="45.6" height="45.6" rx="' + fmt2(rx) + '" fill="none" stroke="#CBD2DC" stroke-width="0.80"/>';
+
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" class="' + escapeAttr(cls) + '" aria-hidden="true">' +
+      '<defs><clipPath id="' + cid + '">' + clipGeom + '</clipPath></defs>' +
+      '<g clip-path="url(#' + cid + ')">' + bgParts.join('') + monaaGroup + '</g>' +
+      borderGeom +
+      '</svg>';
+  }
+
+  // 中立スタイル2: coin（丸コイン紋章・硬貨枠＋対称模様＋中央M）
+  function generateCoinSvg(hexHash, cssClass) {
+    const cls = cssClass === undefined ? 'header-wallet-icon' : cssClass;
+    const norm = makeNeutralByteAt(hexHash);
+    const h = norm.h;
+    const byteAt = norm.byteAt;
+
+    const palLen = NEUTRAL_PALETTE.length;
+    const idx1 = byteAt(0) % palLen;
+    const idx2 = (idx1 + 1 + (byteAt(1) % (palLen - 1))) % palLen;
+    const c1 = NEUTRAL_PALETTE[idx1];
+    const c2 = NEUTRAL_PALETTE[idx2];
+
+    const darkField = (byteAt(2) % 100) < 25;
+    const fieldBg = darkField ? '#181B22' : '#FAF9F6';
+    const ink = darkField ? '#FAF9F6' : '#14171C';
+    const outerStroke = darkField ? '#FAF9F6' : '#14171C';
+
+    const rimStyle = byteAt(3) % 3;
+    const symN = [6, 8, 12][byteAt(4) % 3];
+    const baseRot = (byteAt(5) % 2) === 0 ? 0 : (180 / symN);
+    const motifA = byteAt(6) % 5;
+    const motifB = (motifA + 1 + (byteAt(7) % 4)) % 5;
+    const medallionStyle = byteAt(8) % 3;
+
+    const outerR = 22.4;
+    const bandWidth = 2.2;
+    const rimR = 19.2;
+    const motifInnerR = 11;
+    const motifOuterR = 17.4;
+    const midR = (motifInnerR + motifOuterR) * 0.5;
+    const medallionR = 9.7;
+
+    const cid = 'mms-coin-' + h.slice(0, 8) + '-' + (++identiconClipSeq);
+    const parts = [];
+    parts.push('<circle cx="24" cy="24" r="' + fmt2(outerR) + '" fill="' + fieldBg + '"/>');
+    parts.push('<circle cx="24" cy="24" r="' + fmt2(outerR - bandWidth * 0.62) + '" fill="none" stroke="' + c1 + '" stroke-width="' + fmt2(bandWidth) + '"/>');
+
+    if (rimStyle === 0) {
+      parts.push('<circle cx="24" cy="24" r="' + fmt2(rimR) + '" fill="none" stroke="' + ink + '" stroke-opacity="0.45" stroke-width="1.2" stroke-dasharray="1.3 1.72"/>');
+    } else if (rimStyle === 1) {
+      const beadCount = symN * 2;
+      for (let i = 0; i < beadCount; i++) {
+        const bp = polarPoint(24, 24, rimR, (360 / beadCount) * i);
+        parts.push('<circle cx="' + fmt2(bp[0]) + '" cy="' + fmt2(bp[1]) + '" r="0.82" fill="' + (i % 2 === 0 ? c1 : ink) + '" fill-opacity="' + (i % 2 === 0 ? '0.95' : '0.45') + '"/>');
+      }
+    } else {
+      parts.push('<circle cx="24" cy="24" r="' + fmt2(rimR) + '" fill="none" stroke="' + c2 + '" stroke-opacity="0.65" stroke-width="1.1" stroke-dasharray="3.2 2.2"/>');
+    }
+
+    parts.push('<circle cx="24" cy="24" r="' + fmt2(motifOuterR + 0.4) + '" fill="none" stroke="' + ink + '" stroke-opacity="0.18" stroke-width="0.7"/>');
+
+    function drawMotif(type, color, opacity, offsetDeg) {
+      const step = 360 / symN;
+      const g = [];
+      for (let i = 0; i < symN; i++) {
+        const a = baseRot + offsetDeg + i * step;
+        if (type === 0) {
+          const p1 = polarPoint(24, 24, motifInnerR, a);
+          const p2 = polarPoint(24, 24, midR, a + step * 0.24);
+          const p3 = polarPoint(24, 24, motifOuterR, a);
+          const p4 = polarPoint(24, 24, midR, a - step * 0.24);
+          g.push('<polygon points="' + fmt2(p1[0]) + ',' + fmt2(p1[1]) + ' ' + fmt2(p2[0]) + ',' + fmt2(p2[1]) + ' ' + fmt2(p3[0]) + ',' + fmt2(p3[1]) + ' ' + fmt2(p4[0]) + ',' + fmt2(p4[1]) + '" fill="' + color + '" fill-opacity="' + fmt2(opacity) + '"/>');
+        } else if (type === 1) {
+          const l1 = polarPoint(24, 24, motifInnerR + 1.5, a - step * 0.34);
+          const tip = polarPoint(24, 24, motifOuterR - 0.3, a);
+          const r1 = polarPoint(24, 24, motifInnerR + 1.5, a + step * 0.34);
+          g.push('<polyline points="' + fmt2(l1[0]) + ',' + fmt2(l1[1]) + ' ' + fmt2(tip[0]) + ',' + fmt2(tip[1]) + ' ' + fmt2(r1[0]) + ',' + fmt2(r1[1]) + '" fill="none" stroke="' + color + '" stroke-opacity="' + fmt2(opacity) + '" stroke-width="1.55" stroke-linejoin="miter" stroke-linecap="square"/>');
+        } else if (type === 2) {
+          const s1 = polarPoint(24, 24, motifInnerR + 1.8, a - step * 0.45);
+          const ctrl = polarPoint(24, 24, motifOuterR + 1.2, a);
+          const s2 = polarPoint(24, 24, motifInnerR + 1.8, a + step * 0.45);
+          g.push('<path d="M' + fmt2(s1[0]) + ',' + fmt2(s1[1]) + ' Q' + fmt2(ctrl[0]) + ',' + fmt2(ctrl[1]) + ' ' + fmt2(s2[0]) + ',' + fmt2(s2[1]) + '" fill="none" stroke="' + color + '" stroke-opacity="' + fmt2(opacity) + '" stroke-width="1.45"/>');
+        } else if (type === 3) {
+          const i1 = polarPoint(24, 24, motifInnerR + 0.4, a - step * 0.14);
+          const o1 = polarPoint(24, 24, motifOuterR - 0.2, a - step * 0.22);
+          const o2 = polarPoint(24, 24, motifOuterR - 0.2, a + step * 0.22);
+          const i2 = polarPoint(24, 24, motifInnerR + 0.4, a + step * 0.14);
+          g.push('<polygon points="' + fmt2(i1[0]) + ',' + fmt2(i1[1]) + ' ' + fmt2(o1[0]) + ',' + fmt2(o1[1]) + ' ' + fmt2(o2[0]) + ',' + fmt2(o2[1]) + ' ' + fmt2(i2[0]) + ',' + fmt2(i2[1]) + '" fill="' + color + '" fill-opacity="' + fmt2(opacity) + '"/>');
+        } else {
+          const dp = polarPoint(24, 24, motifOuterR - 1.8, a);
+          const s1 = polarPoint(24, 24, motifInnerR + 0.2, a);
+          const s2 = polarPoint(24, 24, motifInnerR + 2.5, a);
+          g.push('<line x1="' + fmt2(s1[0]) + '" y1="' + fmt2(s1[1]) + '" x2="' + fmt2(s2[0]) + '" y2="' + fmt2(s2[1]) + '" stroke="' + color + '" stroke-opacity="' + fmt2(opacity) + '" stroke-width="1.5" stroke-linecap="round"/>');
+          g.push('<circle cx="' + fmt2(dp[0]) + '" cy="' + fmt2(dp[1]) + '" r="1.45" fill="' + color + '" fill-opacity="' + fmt2(opacity) + '"/>');
+        }
+      }
+      return g.join('');
+    }
+
+    parts.push(drawMotif(motifA, c1, 0.92, 0));
+    parts.push(drawMotif(motifB, c2, 0.78, 180 / symN));
+
+    let plateFill, mFill, plateRing;
+    if (medallionStyle === 0) {
+      plateFill = c1;
+      mFill = '#FAF9F6';
+      plateRing = ink;
+    } else if (medallionStyle === 1) {
+      plateFill = '#14171C';
+      mFill = (byteAt(9) % 2 === 0) ? '#e8b84b' : '#FAF9F6';
+      plateRing = c1;
+    } else {
+      plateFill = fieldBg;
+      mFill = c1;
+      plateRing = c1;
+    }
+
+    parts.push('<circle cx="24" cy="24" r="' + fmt2(medallionR + 1.0) + '" fill="' + fieldBg + '"/>');
+    parts.push('<circle cx="24" cy="24" r="' + fmt2(medallionR) + '" fill="' + plateFill + '" stroke="' + plateRing + '" stroke-width="1.3"/>');
+    parts.push('<path d="' + COIN_M_PATH + '" fill="' + mFill + '"/>');
+
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" class="' + escapeAttr(cls) + '" aria-hidden="true">' +
+      '<defs><clipPath id="' + cid + '"><circle cx="24" cy="24" r="' + fmt2(outerR) + '"/></clipPath></defs>' +
+      '<g clip-path="url(#' + cid + ')">' + parts.join('') + '</g>' +
+      '<circle cx="24" cy="24" r="' + fmt2(outerR) + '" fill="none" stroke="' + outerStroke + '" stroke-width="1.25"/>' +
+      '<circle cx="24" cy="24" r="' + fmt2(outerR + 0.8) + '" fill="none" stroke="' + (darkField ? '#14171C' : '#FAF9F6') + '" stroke-opacity="0.45" stroke-width="0.7"/>' +
+      '</svg>';
+  }
+
+  // 中立スタイル3: mosaic（7×7左右対称グリッド＋中央透過印章M）
+  function generateMosaicSvg(hexHash, cssClass, shape) {
+    const cls = cssClass === undefined ? 'header-wallet-icon' : cssClass;
+    const norm = makeNeutralByteAt(hexHash);
+    const h = norm.h;
+    const byteAt = norm.byteAt;
+    const sh = (shape === 'square' || shape === 'circle' || shape === 'rounded') ? shape : 'square';
+    const isCircle = sh === 'circle';
+    const rx = sh === 'square' ? 0 : 6;
+
+    const palLen = NEUTRAL_PALETTE.length;
+    const idx1 = byteAt(0) % palLen;
+    const idx2 = (idx1 + 1 + (byteAt(1) % (palLen - 1))) % palLen;
+    const c1 = NEUTRAL_PALETTE[idx1];
+    const c2 = NEUTRAL_PALETTE[idx2];
+
+    const darkField = (byteAt(2) % 100) < 25;
+    const fieldBg = darkField ? '#161920' : '#FAF9F6';
+    const borderCol = darkField ? '#FAF9F6' : '#14171C';
+
+    const N = 7;
+    const half = 4;
+    const grid = [];
+    let filled = 0;
+    const thresh1 = Math.round(85 * 0.65);
+    const thresh2 = 85;
+
+    for (let r = 0; r < N; r++) {
+      grid[r] = [0, 0, 0, 0, 0, 0, 0];
+      for (let c = 0; c < half; c++) {
+        const b = (byteAt((4 + r * half + c) % 31) ^ (r * 19 + c * 37)) % 100;
+        const isCorner = (r === 0 || r === N - 1) && c === 0;
+        let val = 0;
+        if (!(isCircle && isCorner)) {
+          if (b < thresh1) val = 1;
+          else if (b < thresh2) val = 2;
+        }
+        grid[r][c] = val;
+        grid[r][N - 1 - c] = val;
+        if (val > 0) filled += (c === N - 1 - c ? 1 : 2);
+      }
+    }
+    if (filled < N * 2) {
+      grid[2][2] = grid[2][4] = 1;
+      grid[3][1] = grid[3][5] = 2;
+      grid[4][2] = grid[4][4] = 1;
+    }
+
+    const cellSpan = 42;
+    const cellGap = 0.8;
+    const cell = cellSpan / N;
+    const start = (48 - cellSpan) / 2;
+    const cellsSvg = [];
+    for (let r = 0; r < N; r++) {
+      for (let c = 0; c < N; c++) {
+        const v = grid[r][c];
+        if (!v) continue;
+        const col = v === 1 ? c1 : c2;
+        const x = start + c * cell + cellGap * 0.5;
+        const y = start + r * cell + cellGap * 0.5;
+        const w = cell - cellGap;
+        cellsSvg.push('<rect x="' + fmt2(x) + '" y="' + fmt2(y) + '" width="' + fmt2(w) + '" height="' + fmt2(w) + '" rx="0.50" fill="' + col + '"/>');
+      }
+    }
+
+    const mSvg =
+      '<circle cx="24" cy="24" r="9.50" fill="' + fieldBg + '" fill-opacity="0.65" stroke="' + c1 + '" stroke-width="1.15"/>' +
+      '<path d="' + COIN_M_PATH + '" fill="' + (darkField ? '#FAF9F6' : '#14171C') + '" transform="translate(24,24) scale(0.94) translate(-24,-24)"/>';
+
+    const cid = 'mms-mosaic-' + h.slice(0, 8) + '-' + (++identiconClipSeq);
+    const clipGeom = isCircle ? '<circle cx="24" cy="24" r="22.4"/>' : '<rect x="2" y="2" width="44" height="44" rx="' + rx + '"/>';
+    const bgGeom = isCircle ? '<circle cx="24" cy="24" r="22.4" fill="' + fieldBg + '"/>' : '<rect x="2" y="2" width="44" height="44" rx="' + rx + '" fill="' + fieldBg + '"/>';
+    const frameGeom = isCircle
+      ? '<circle cx="24" cy="24" r="22.4" fill="none" stroke="' + borderCol + '" stroke-width="1.40"/>'
+      : '<rect x="2" y="2" width="44" height="44" rx="' + rx + '" fill="none" stroke="' + borderCol + '" stroke-width="1.40"/>';
+
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" class="' + escapeAttr(cls) + '" aria-hidden="true">' +
+      '<defs><clipPath id="' + cid + '">' + clipGeom + '</clipPath></defs>' +
+      bgGeom +
+      '<g clip-path="url(#' + cid + ')">' + cellsSvg.join('') + mSvg + '</g>' +
+      frameGeom +
+      '</svg>';
+  }
+
+  function normalizeAvatarStyle(style) {
+    const s = String(style || '').trim().toLowerCase();
+    return AVATAR_STYLES.indexOf(s) >= 0 ? s : 'archive';
+  }
+
+  function generateAvatarSvg(hexHash, options) {
+    const isStr = typeof options === 'string';
+    const o = isStr ? { style: options } : (options || {});
+    const style = normalizeAvatarStyle(o.style || o.variant || 'archive');
+    const cls = o.cssClass === undefined ? 'header-wallet-icon' : o.cssClass;
+    if (style === 'monaa') return generateMonaaSvg(hexHash, cls, o.shape);
+    if (style === 'coin') return generateCoinSvg(hexHash, cls);
+    if (style === 'mosaic') return generateMosaicSvg(hexHash, cls, o.shape);
+    return generateIdenticonSvg(hexHash, cls);
   }
 
   function makeAchievementSlot(opts) {
@@ -667,9 +993,14 @@
     return { heldCount: heldCount, issuedCount: issuedCount, error: !anyOk };
   }
 
-  function getIdenticonStandaloneSvg(hexHash, size) {
+  function getIdenticonStandaloneSvg(hexHash, size, options) {
     const px = Math.max(48, Math.min(2048, Math.floor(Number(size) || 512)));
-    const rawSvg = generateIdenticonSvg(hexHash, '').replace(
+    const o = typeof options === 'string' ? { style: options } : (options || {});
+    const style = normalizeAvatarStyle(o.style || o.variant || 'archive');
+    const baseSvg = style === 'archive'
+      ? generateIdenticonSvg(hexHash, '')
+      : generateAvatarSvg(hexHash, { style: style, cssClass: '', shape: o.shape });
+    const rawSvg = baseSvg.replace(
       'viewBox="0 0 48 48" class="" aria-hidden="true"',
       'viewBox="0 0 48 48" width="' + px + '" height="' + px + '"'
     );
@@ -705,12 +1036,15 @@
     return true;
   }
 
-  function downloadIdenticonSvg(hexHash, filename) {
+  function downloadIdenticonSvg(hexHash, filename, options) {
     const doc = getDoc();
     if (!doc || typeof doc.createElement !== 'function') return false;
-    const svgText = getIdenticonStandaloneSvg(hexHash, 512);
+    const o = typeof options === 'string' ? { style: options } : (options || {});
+    const style = normalizeAvatarStyle(o.style || o.variant || 'archive');
+    const svgText = getIdenticonStandaloneSvg(hexHash, 512, o);
     const meta = getIdenticonMeta(hexHash);
-    const fname = String(filename || ('mms-avatar-' + meta.cardNo + '.svg'));
+    const prefix = style === 'archive' ? 'mms-avatar-' : ('mms-avatar-' + style + '-');
+    const fname = String(filename || (prefix + meta.cardNo + '.svg'));
     if (root && typeof root.Blob === 'function' && root.URL && typeof root.URL.createObjectURL === 'function') {
       const blob = new root.Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
       const url = root.URL.createObjectURL(blob);
@@ -720,16 +1054,19 @@
     return triggerBrowserDownload(dataUrl, fname, false);
   }
 
-  function downloadIdenticonPng(hexHash, size, filename) {
+  function downloadIdenticonPng(hexHash, size, filename, options) {
     const doc = getDoc();
     const ImageCtor = root && typeof root.Image === 'function' ? root.Image : null;
     if (!doc || typeof doc.createElement !== 'function' || !ImageCtor) {
       return Promise.resolve(false);
     }
+    const o = typeof options === 'string' ? { style: options } : (options || {});
+    const style = normalizeAvatarStyle(o.style || o.variant || 'archive');
     const px = Math.max(64, Math.min(2048, Math.floor(Number(size) || 512)));
-    const svgText = getIdenticonStandaloneSvg(hexHash, px);
+    const svgText = getIdenticonStandaloneSvg(hexHash, px, o);
     const meta = getIdenticonMeta(hexHash);
-    const fname = String(filename || ('mms-avatar-' + meta.cardNo + '.png'));
+    const prefix = style === 'archive' ? 'mms-avatar-' : ('mms-avatar-' + style + '-');
+    const fname = String(filename || (prefix + meta.cardNo + '.png'));
     const canBlobUrl = Boolean(root && typeof root.Blob === 'function' && root.URL && typeof root.URL.createObjectURL === 'function');
     let svgBlobUrl = '';
     const srcUrl = canBlobUrl
@@ -925,7 +1262,9 @@
   return {
     VERSION: VERSION,
     DEFAULT_GUEST_HASH: DEFAULT_GUEST_HASH,
+    AVATAR_STYLES: AVATAR_STYLES.slice(),
     MOSAIC_PALETTE: MOSAIC_PALETTE.slice(),
+    NEUTRAL_PALETTE: NEUTRAL_PALETTE.slice(),
     DIRECTOR_ADDRESSES: DIRECTOR_ADDRESSES,
     COOKIES: COOKIES,
     COMMON_ACHIEVEMENT_IDS: COMMON_ACHIEVEMENT_IDS.slice(),
@@ -936,6 +1275,10 @@
     getIdenticonMeta: getIdenticonMeta,
     computeDynamicClass: computeDynamicClass,
     generateIdenticonSvg: generateIdenticonSvg,
+    generateMonaaSvg: generateMonaaSvg,
+    generateCoinSvg: generateCoinSvg,
+    generateMosaicSvg: generateMosaicSvg,
+    generateAvatarSvg: generateAvatarSvg,
     getIdenticonStandaloneSvg: getIdenticonStandaloneSvg,
     downloadIdenticonSvg: downloadIdenticonSvg,
     downloadIdenticonPng: downloadIdenticonPng,

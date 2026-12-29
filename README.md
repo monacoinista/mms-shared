@@ -2,10 +2,12 @@
 
 **にすた史料編纂局（`n-ista.org`）** と **モナコイニック・タイムズ（`portal.n-ista.org`）**（および将来の関連サイト）で共有する、統一規格ライブラリです。
 
-- ビルド不要・外部依存ゼロ（`mms-id.js` + `mms-id.css` の2ファイルのみ）
+- ビルド不要・外部依存ゼロ（`mms-id.js` + `mms-id.css` ／ 外部サイト軽量埋め込み用 `mms-avatar.js`）
 - 配信URL（GitHub Pages）:
   - `https://monacoinista.github.io/mms-shared/mms-id.js`
   - `https://monacoinista.github.io/mms-shared/mms-id.css`
+  - `https://monacoinista.github.io/mms-shared/mms-avatar.js`（外部サイト向け軽量アバター単体版・ゼロ依存）
+  - `https://monacoinista.github.io/mms-shared/embed.html`（埋め込みコード生成＆PNG/SVG保存ページ）
 
 ## 統合されている規格
 1. **検閲シルエットSVG**：角丸フレーム（`rx=5`）・太めランダム破線リング（幅`2.2` / 8ペア不規則）・帽子4種（帽子なし70% / レア3種各10%）・顔暗色9×9モザイク丸（`#0B0C0E`, `#22252a`, `#353940`）＋レトロ金（`#d9a441`）モナコイン風M・胸10×2ヴィンテージ新聞6色モザイク帯（`#c84b31`, `#2b5b84`, `#d9a441`, `#3a7d5c`, `#0B0C0E`, `#FAF9F6`）
@@ -55,6 +57,18 @@
   });
 </script>
 ```
+
+## 外部サイト向け軽量埋め込み（`mms-avatar.js` / `embed.html`）
+世界観の偏りがない中立アバター3種（`monaa` / `coin` / `mosaic`）と既存 `archive` の計4スタイルに対応し、Shadow DOM隔離の Web Component `<mms-avatar>` または `data-mms-avatar` 属性で2行導入できます。
+
+```html
+<script src="https://monacoinista.github.io/mms-shared/mms-avatar.js" defer></script>
+<mms-avatar address="M..." variant="monaa" size="48"></mms-avatar>
+```
+
+- 属性：`address` / `hash`（生アドレス非公開用SHA-256）/ `variant`（`monaa`［標準］・`coin`・`mosaic`・`archive`、`theme` 別名可）/ `size`（12〜512）/ `shape`（`square`・`rounded`・`circle`）/ `label`（`MMS-XXXX-XXXX` 併記）
+- カスタムタグ不可環境：`<span data-mms-avatar="M..." data-mms-variant="coin" data-mms-size="32"></span>`（`MmsAvatar.hydrate()` で手動再実行も可）
+- コード生成ツール：`https://monacoinista.github.io/mms-shared/embed.html`
 
 ## 開発・テスト
 ```bash
