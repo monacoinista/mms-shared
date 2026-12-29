@@ -190,7 +190,6 @@
     <header>
       <h1>モナコイン共通アバター 埋め込みコード生成</h1>
       <div class="sub-links">
-        <a href="./demo.html">IDカードデモ</a>
         <a href="https://github.com/monacoinista/mms-shared" target="_blank" rel="noopener noreferrer">GitHub</a>
       </div>
     </header>
@@ -203,12 +202,12 @@
     <section class="panel">
       <div class="panel-title">
         <span>1. アドレス入力 &amp; スタイル選択</span>
-        <span id="id-badge-top">NO. MMS-258F-5353</span>
+        <span id="id-badge-top">NO. MMS-XXXX-XXXX</span>
       </div>
       <div class="input-row">
-        <input id="addr-input" type="text" value="MHkDkfafPVGFEzNgzuqMAEBWGB8W4rokar" placeholder="モナコインアドレス（M...）または SHA-256 ハッシュ" />
-        <button type="button" class="btn" id="btn-director">局長例</button>
-        <button type="button" class="btn" id="btn-sample">一般例</button>
+        <input id="addr-input" type="text" value="MVNkntjWCTEWJYyjZaLfztopgC6mMxjTyW" placeholder="モナコインアドレス（M...）または SHA-256 ハッシュ" />
+        <button type="button" class="btn" id="btn-sample1">サンプル1</button>
+        <button type="button" class="btn" id="btn-sample2">サンプル2</button>
         <button type="button" class="btn" id="btn-random">ランダム</button>
       </div>
       <div class="style-grid" id="style-grid"></div>
@@ -356,7 +355,7 @@
 
     async function render() {
       renderButtonRows();
-      const raw = document.getElementById('addr-input').value.trim() || 'MHkDkfafPVGFEzNgzuqMAEBWGB8W4rokar';
+      const raw = document.getElementById('addr-input').value.trim() || 'MVNkntjWCTEWJYyjZaLfztopgC6mMxjTyW';
       const hex = isHexHashInput(raw) ? raw.toLowerCase().padEnd(64, '0') : await MmsAvatar.sha256Hex(raw);
       state.hex = hex;
       const cardNo = MmsAvatar.getCardNo(hex);
@@ -408,12 +407,12 @@
     }
 
     document.getElementById('addr-input').addEventListener('input', render);
-    document.getElementById('btn-director').addEventListener('click', () => {
-      document.getElementById('addr-input').value = 'MHkDkfafPVGFEzNgzuqMAEBWGB8W4rokar';
+    document.getElementById('btn-sample1').addEventListener('click', () => {
+      document.getElementById('addr-input').value = 'MVNkntjWCTEWJYyjZaLfztopgC6mMxjTyW';
       render();
     });
-    document.getElementById('btn-sample').addEventListener('click', () => {
-      document.getElementById('addr-input').value = 'MVNkntjWCTEWJYyjZaLfztopgC6mMxjTyW';
+    document.getElementById('btn-sample2').addEventListener('click', () => {
+      document.getElementById('addr-input').value = 'MMonacoinCommunitySampleAddr2026';
       render();
     });
     document.getElementById('btn-random').addEventListener('click', () => {
