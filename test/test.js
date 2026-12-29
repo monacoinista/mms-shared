@@ -167,14 +167,23 @@ async function run() {
   assert.deepStrictEqual(MmsId.readPortalStats(), { d: 9 });
   ok('cross-subdomain cookies work cleanly and mms_stats is read-only');
 
-  // 7. Jan 1 JST attendance
+  // 7. Jan 1–3 JST attendance (三が日)
   const dec31 = new Date('2026-12-31T23:59:00+09:00').getTime();
   const jan1 = new Date('2027-01-01T00:05:00+09:00').getTime();
   const jan2 = new Date('2027-01-02T12:00:00+09:00').getTime();
-  assert.strictEqual(MmsId.checkAndRecordJan1Attendance(hex, 'test_jan1', dec31), false);
-  assert.strictEqual(MmsId.checkAndRecordJan1Attendance(hex, 'test_jan1', jan1), true);
-  assert.strictEqual(MmsId.checkAndRecordJan1Attendance(hex, 'test_jan1', jan2), true);
-  ok('checkAndRecordJan1Attendance records JST Jan 1 and persists');
+  const jan3 = new Date('2027-01-03T23:59:00+09:00').getTime();
+  const jan4 = new Date('2027-01-04T00:00:00+09:00').getTime();
+  const hJan1 = '1111111111111111';
+  const hJan2 = '2222222222222222';
+  const hJan3 = '3333333333333333';
+  const hJan4 = '4444444444444444';
+  assert.strictEqual(MmsId.checkAndRecordJan1Attendance(hJan1, 'test_jan1', dec31), false);
+  assert.strictEqual(MmsId.checkAndRecordJan1Attendance(hJan1, 'test_jan1', jan1), true);
+  assert.strictEqual(MmsId.checkAndRecordJan1Attendance(hJan2, 'test_jan1', jan2), true);
+  assert.strictEqual(MmsId.checkAndRecordJan1Attendance(hJan3, 'test_jan1', jan3), true);
+  assert.strictEqual(MmsId.checkAndRecordJan1Attendance(hJan4, 'test_jan1', jan4), false);
+  assert.strictEqual(MmsId.checkAndRecordJan1Attendance(hJan1, 'test_jan1', jan4), true);
+  ok('checkAndRecordJan1Attendance records JST Jan 1–3 and persists');
 
   // 8. Monaparty v2 5-min cache & failure fallback
   let calls = 0;
@@ -211,7 +220,19 @@ async function run() {
   assert.strictEqual(cardHtml.includes('スロット／上位ランクで上書き'), false);
   assert.strictEqual(cardHtml.includes('銅=1 / 銀=2 / 金=3'), false);
   assert.strictEqual(cardHtml.includes('で確認可能'), false);
-  ok('renderIdCardHtml renders expected structure, removes redundant labels & escapes HTML');
+  assert.ok(cardHtml.includes('data-mms-dl="png"'));
+  assert.ok(cardHtml.includes('data-mms-dl="svg"'));
+  assert.ok(cardHtml.includes(`data-mms-hex="${hex}"`));
+  const cardNoDl = MmsId.renderIdCardHtml({
+    addr,
+    hex,
+    ctx: { portalDays: 1, archiveDays: 1, blogCount: 0, matomeCount: 0, tipCount: 0, heldCount: 32, issuedCount: 0, jan1Attended: true },
+    showAvatarDownload: false,
+  });
+  assert.strictEqual(cardNoDl.includes('data-mms-dl'), false);
+  assert.ok(cardNoDl.includes('生誕記念参列'));
+  assert.ok(cardNoDl.includes('1月1日〜3日'));
+  ok('renderIdCardHtml renders expected structure, download buttons, jan1 wording & escapes HTML');
 
   // 10. Check CSS contains exact bronze/silver/gold colors
   const css = fs.readFileSync(path.join(__dirname, '..', 'mms-id.css'), 'utf8');
@@ -220,8 +241,8 @@ async function run() {
   });
   ok('mms-id.css contains exact bronze/silver/gold colors');
 
-  // 11. v1.2.0 rounded frame, dark 9x9 face mosaic + retro-gold Mona M & bold 10x2 chest mosaic
-  assert.strictEqual(MmsId.VERSION, '1.2.0');
+  // 11. v1.3.0 rounded frame, dark 9x9 face mosaic + retro-gold Mona M & bold 10x2 chest mosaic
+  assert.strictEqual(MmsId.VERSION, '1.3.0');
   let hatlessHash = null;
   let hattedHash = null;
   let combinedSvgs = '';
@@ -262,6 +283,21 @@ async function run() {
     assert.ok(combinedSvgs.includes(`fill="${col}"`), `Missing dark face mosaic tone ${col}`);
   });
   ok('generateIdenticonSvg renders rounded frame, random thick ring, dark 9x9 face mosaic + retro-gold Mona M & bold 10x2 chest mosaic');
+
+  // 12. Standalone SVG export & safe headless degradation for PNG/SVG downloads
+  const standalone = MmsId.getIdenticonStandaloneSvg(hex, 512);
+  assert.ok(standalone.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<svg '));
+  assert.ok(standalone.includes('width="512" height="512"'));
+  assert.strictEqual(standalone.includes('class=""'), false);
+  assert.strictEqual(standalone.includes('aria-hidden="true"'), false);
+  assert.ok(standalone.includes('fill="#d9a441"/>'));
+  assert.strictEqual((standalone.match(/width="3\.2" height="3\.4"/g) || []).length, 20);
+  assert.strictEqual((standalone.match(/width="1\.535" height="1\.535"/g) || []).length, 69);
+  assert.ok(MmsId.getIdenticonStandaloneSvg(hex, 10).includes('width="48" height="48"'));
+  assert.ok(MmsId.getIdenticonStandaloneSvg(hex, 9999).includes('width="2048" height="2048"'));
+  assert.strictEqual(MmsId.downloadIdenticonSvg(hex), false);
+  assert.strictEqual(await MmsId.downloadIdenticonPng(hex, 512), false);
+  ok('getIdenticonStandaloneSvg clamps sizes, preserves identicon layers & download helpers degrade safely headless');
 
   console.log(`\nALL ${passed} TESTS PASSED`);
 }

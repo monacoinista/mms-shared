@@ -1,5 +1,5 @@
 /*!
- * mms-shared / mms-id.js v1.2.0
+ * mms-shared / mms-id.js v1.3.0
  * 統一規格: 検閲シルエットSVG・IDカード・動的CLASS・共通実績エンジン・横断Cookie層・Monaparty v2照会
  * 対象サイト: n-ista.org / portal.n-ista.org（および将来のMMS関連サイト）
  * ビルド不要・外部依存ゼロ（ブラウザでは window.MmsId / Node.js では module.exports）
@@ -15,7 +15,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function (root) {
   'use strict';
 
-  const VERSION = '1.2.0';
+  const VERSION = '1.3.0';
   const DEFAULT_GUEST_HASH = '5a3c9e71b2408f6d1a2b3c4d5e6f7081';
   const MOSAIC_PALETTE = ['#c84b31', '#2b5b84', '#d9a441', '#3a7d5c', '#0B0C0E', '#FAF9F6'];
   const FACE_M_DARK_PALETTE = ['#0B0C0E', '#22252a', '#353940'];
@@ -393,11 +393,11 @@
       slots.push(makeAchievementSlot({ id: 'schedule', label: '番組表資格', tier: 0, name: '番組表資格', tooltip: '番組表資格：未達成／条件：タイムズ7日以上（現在' + portalDays + '日）または カード／トークン5種以上保有' }));
     }
 
-    // 12. 生誕記念日
+    // 12. 生誕記念日（JST 1月1日〜3日・三が日）
     if (jan1Attended) {
-      slots.push(makeAchievementSlot({ id: 'jan1', label: '生誕記念日', tier: 3, name: '1月1日参列', tooltip: '生誕記念日：JST 1月1日の接続記録あり／最高ランク達成' }));
+      slots.push(makeAchievementSlot({ id: 'jan1', label: '生誕記念日', tier: 3, name: '生誕記念参列', tooltip: '生誕記念日：JST 1月1日〜3日（三が日）の接続記録あり／最高ランク達成' }));
     } else {
-      slots.push(makeAchievementSlot({ id: 'jan1', label: '生誕記念日', tier: 0, name: '生誕記念日', tooltip: '生誕記念日：未達成／条件：JST 1月1日（モナコイン誕生記念日）に連携接続' }));
+      slots.push(makeAchievementSlot({ id: 'jan1', label: '生誕記念日', tier: 0, name: '生誕記念日', tooltip: '生誕記念日：未達成／条件：JST 1月1日〜3日（モナコイン生誕記念・三が日）に連携接続' }));
     }
 
     return slots;
@@ -593,7 +593,7 @@
     }
     const ts = typeof nowMs === 'number' ? nowMs : Date.now();
     const jstNow = new Date(ts + 9 * 3600 * 1000);
-    if (jstNow.getUTCMonth() === 0 && jstNow.getUTCDate() === 1) {
+    if (jstNow.getUTCMonth() === 0 && jstNow.getUTCDate() >= 1 && jstNow.getUTCDate() <= 3) {
       map[key] = true;
       if (ls) {
         try { ls.setItem(sk, JSON.stringify(map)); } catch (_err) {}
@@ -667,15 +667,162 @@
     return { heldCount: heldCount, issuedCount: issuedCount, error: !anyOk };
   }
 
+  function getIdenticonStandaloneSvg(hexHash, size) {
+    const px = Math.max(48, Math.min(2048, Math.floor(Number(size) || 512)));
+    const rawSvg = generateIdenticonSvg(hexHash, '').replace(
+      'viewBox="0 0 48 48" class="" aria-hidden="true"',
+      'viewBox="0 0 48 48" width="' + px + '" height="' + px + '"'
+    );
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' + rawSvg;
+  }
+
+  function triggerBrowserDownload(url, filename, shouldRevoke) {
+    const doc = getDoc();
+    if (!doc || typeof doc.createElement !== 'function') return false;
+    const a = doc.createElement('a');
+    a.href = url;
+    a.download = filename;
+    if (a.style) a.style.display = 'none';
+    const body = doc.body || null;
+    if (body && typeof body.appendChild === 'function') {
+      body.appendChild(a);
+    }
+    if (typeof a.click === 'function') {
+      a.click();
+    }
+    if (body && typeof body.removeChild === 'function' && a.parentNode === body) {
+      body.removeChild(a);
+    }
+    if (shouldRevoke && root && root.URL && typeof root.URL.revokeObjectURL === 'function') {
+      if (typeof root.setTimeout === 'function') {
+        root.setTimeout(function () {
+          try { root.URL.revokeObjectURL(url); } catch (_err) {}
+        }, 1000);
+      } else {
+        try { root.URL.revokeObjectURL(url); } catch (_err) {}
+      }
+    }
+    return true;
+  }
+
+  function downloadIdenticonSvg(hexHash, filename) {
+    const doc = getDoc();
+    if (!doc || typeof doc.createElement !== 'function') return false;
+    const svgText = getIdenticonStandaloneSvg(hexHash, 512);
+    const meta = getIdenticonMeta(hexHash);
+    const fname = String(filename || ('mms-avatar-' + meta.cardNo + '.svg'));
+    if (root && typeof root.Blob === 'function' && root.URL && typeof root.URL.createObjectURL === 'function') {
+      const blob = new root.Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
+      const url = root.URL.createObjectURL(blob);
+      return triggerBrowserDownload(url, fname, true);
+    }
+    const dataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText);
+    return triggerBrowserDownload(dataUrl, fname, false);
+  }
+
+  function downloadIdenticonPng(hexHash, size, filename) {
+    const doc = getDoc();
+    const ImageCtor = root && typeof root.Image === 'function' ? root.Image : null;
+    if (!doc || typeof doc.createElement !== 'function' || !ImageCtor) {
+      return Promise.resolve(false);
+    }
+    const px = Math.max(64, Math.min(2048, Math.floor(Number(size) || 512)));
+    const svgText = getIdenticonStandaloneSvg(hexHash, px);
+    const meta = getIdenticonMeta(hexHash);
+    const fname = String(filename || ('mms-avatar-' + meta.cardNo + '.png'));
+    const canBlobUrl = Boolean(root && typeof root.Blob === 'function' && root.URL && typeof root.URL.createObjectURL === 'function');
+    let svgBlobUrl = '';
+    const srcUrl = canBlobUrl
+      ? (svgBlobUrl = root.URL.createObjectURL(new root.Blob([svgText], { type: 'image/svg+xml;charset=utf-8' })))
+      : ('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText));
+
+    const cleanupSvgUrl = function () {
+      if (svgBlobUrl && root && root.URL && typeof root.URL.revokeObjectURL === 'function') {
+        try { root.URL.revokeObjectURL(svgBlobUrl); } catch (_err) {}
+        svgBlobUrl = '';
+      }
+    };
+
+    return new Promise(function (resolve) {
+      const img = new ImageCtor();
+      img.onload = function () {
+        cleanupSvgUrl();
+        try {
+          const canvas = doc.createElement('canvas');
+          canvas.width = px;
+          canvas.height = px;
+          const ctx = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+          if (!ctx) {
+            resolve(false);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, px, px);
+          if (typeof canvas.toBlob === 'function') {
+            canvas.toBlob(function (blob) {
+              if (blob && root && root.URL && typeof root.URL.createObjectURL === 'function') {
+                const pngUrl = root.URL.createObjectURL(blob);
+                resolve(triggerBrowserDownload(pngUrl, fname, true));
+                return;
+              }
+              try {
+                resolve(triggerBrowserDownload(canvas.toDataURL('image/png'), fname, false));
+              } catch (_err) {
+                resolve(false);
+              }
+            }, 'image/png');
+            return;
+          }
+          resolve(triggerBrowserDownload(canvas.toDataURL('image/png'), fname, false));
+        } catch (_err) {
+          resolve(false);
+        }
+      };
+      img.onerror = function () {
+        cleanupSvgUrl();
+        resolve(false);
+      };
+      try {
+        img.src = srcUrl;
+      } catch (_err) {
+        cleanupSvgUrl();
+        resolve(false);
+      }
+    });
+  }
+
+  function bindIdCardDownloadHandler() {
+    const doc = getDoc();
+    if (!doc || typeof doc.addEventListener !== 'function' || doc.__mmsIdDownloadBound) return;
+    doc.__mmsIdDownloadBound = true;
+    doc.addEventListener('click', function (e) {
+      const target = e && e.target && typeof e.target.closest === 'function'
+        ? e.target.closest('[data-mms-dl]')
+        : null;
+      if (!target) return;
+      const fmt = target.getAttribute('data-mms-dl');
+      const h = target.getAttribute('data-mms-hex') || '';
+      if (fmt === 'svg') {
+        downloadIdenticonSvg(h);
+      } else if (fmt === 'png') {
+        if (target.disabled) return;
+        target.disabled = true;
+        const reset = function () { target.disabled = false; };
+        downloadIdenticonPng(h, 512).then(reset, reset);
+      }
+    });
+  }
+
   function renderIdCardHtml(opts) {
     const o = opts || {};
     const addr = String(o.addr || '').trim();
     const hex = String(o.hex || DEFAULT_GUEST_HASH);
+    const safeHex = hex.replace(/[^0-9a-f]/gi, '').padEnd(32, '0');
     const meta = getIdenticonMeta(hex);
     const ctx = Object.assign({}, o.ctx || {}, { addr: addr });
     const ach = o.achievements || evaluateAllAchievements(ctx, o.extraSlots || []);
     const headerTitle = String(o.headerTitle || 'にすた史料編纂局 / ARCHIVE ID');
     const achievementsHeading = String(o.achievementsHeading || 'ACHIEVEMENTS');
+    const showAvatarDownload = o.showAvatarDownload !== false;
 
     const statsCells = Array.isArray(o.statsCells) ? o.statsCells : [];
     const statsHtml = statsCells.map(function (cell) {
@@ -694,6 +841,19 @@
 
     const footerRightHtml = o.footerRightHtml !== undefined
       ? String(o.footerRightHtml)
+      : '';
+    const dlHtml = showAvatarDownload
+      ? '<span class="id-card-dl-group" role="group" aria-label="アイコン画像を保存">' +
+          '<span class="id-card-dl-label">ICON</span>' +
+          '<button type="button" class="id-card-dl-btn" data-mms-dl="png" data-mms-hex="' + escapeAttr(safeHex) + '" title="512×512 PNG形式でアバター画像を保存">PNG</button>' +
+          '<button type="button" class="id-card-dl-btn" data-mms-dl="svg" data-mms-hex="' + escapeAttr(safeHex) + '" title="SVG形式でアバター画像を保存">SVG</button>' +
+        '</span>'
+      : '';
+    const rightParts = [];
+    if (footerRightHtml) rightParts.push(footerRightHtml);
+    if (dlHtml) rightParts.push(dlHtml);
+    const footerRightBlock = rightParts.length
+      ? '<span class="id-card-footer-right">' + rightParts.join('') + '</span>'
       : '';
 
     return '<section class="id-card rank-' + escapeAttr(ach.rank.key) + '" aria-label="' + escapeAttr(headerTitle) + '">' +
@@ -727,7 +887,7 @@
       '</div>' +
       '<div class="id-card-footer">' +
         '<span class="id-card-sha">SHA-256: ' + escapeHtml(hex.slice(0, 16)) + '</span>' +
-        footerRightHtml +
+        footerRightBlock +
       '</div>' +
     '</section>';
   }
@@ -760,6 +920,8 @@
     btnEl.setAttribute('title', 'にすた史料編纂局 IDカード（' + meta.cardNo + titleClass + '）');
   }
 
+  bindIdCardDownloadHandler();
+
   return {
     VERSION: VERSION,
     DEFAULT_GUEST_HASH: DEFAULT_GUEST_HASH,
@@ -774,6 +936,9 @@
     getIdenticonMeta: getIdenticonMeta,
     computeDynamicClass: computeDynamicClass,
     generateIdenticonSvg: generateIdenticonSvg,
+    getIdenticonStandaloneSvg: getIdenticonStandaloneSvg,
+    downloadIdenticonSvg: downloadIdenticonSvg,
+    downloadIdenticonPng: downloadIdenticonPng,
     makeAchievementSlot: makeAchievementSlot,
     computeRank: computeRank,
     evaluateCommonAchievements: evaluateCommonAchievements,
