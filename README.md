@@ -14,7 +14,9 @@
 2. **IDメタ＆動的CLASS**：`MMS-XXXX-XXXX`、`DIRECTOR_ADDRESSES`（固定で `史料編纂局長`）、共通8実績ベースの `computeDynamicClass(achs, addr)`
 3. **共通12実績＋全体ランク枠（全サイト統一表示）**：`visit` / `cross` / `articles` / `matome` / `featured` / `secret` / `card` / `issue` / `tip` / `monameshi` / `schedule` / `jan1`（銅=1 / 銀=2 / 金=3、`STANDARD` 0 / `BRONZE` 1–7 / `SILVER` 8–15 / `GOLD` 16+）。`jan1`（生誕記念日）は JST 1月1日〜3日（三が日）の接続記録を許容します。
 4. **サイト拡張実績の差し込み（任意）**：`extraSlots` オプションで追加可能（既存IDと同名の場合は重複せず上書き、追加分は動的 `CLASS` 判定から除外）
-5. **アバター画像エクスポート**：IDカードフッターの `PNG`（512×512） / `SVG` ボタンから保存可能（`showAvatarDownload: false` で非表示化可能）。API：`getIdenticonStandaloneSvg(hexHash, size)` / `downloadIdenticonSvg(hexHash, filename)` / `downloadIdenticonPng(hexHash, size, filename)`
+5. **アバター表示スタイル一括切替＆画像エクスポート**：
+   - IDカード内の `AVATAR` 行（`史料` / `モナー` / `コイン` / `モザイク`）で表示スタイルを切替でき、ページ内の全アバター（自分・ヘッダー・他人一覧・モーダル）を一括切替＆横断Cookie `mms_avatar_style`（`.n-ista.org` / 365日）で同期します（初回デフォルト：`archive`、`showStyleSwitcher: false` で非表示化可能）
+   - IDカードフッターの `PNG`（512×512） / `SVG` ボタンは選択中スタイルで保存可能（`showAvatarDownload: false` で非表示化可能）。API：`getIdenticonStandaloneSvg(hexHash, size, options)` / `downloadIdenticonSvg(hexHash, filename, options)` / `downloadIdenticonPng(hexHash, size, filename, options)` / `readAvatarStyle()` / `writeAvatarStyle(style)` / `setAvatarStyle(style)`（`mms:avatar-style-change` イベント発火）
 6. **`.n-ista.org` 横断Cookie層**：
    - `mms_wallet`：共通ログインアドレス
    - `mms_stats`：編纂局側が書き込み（`m, d, b, mt, tip` に加え `f`［代表史料数］・`ga`［連携開始Unix秒］・`mn`［年代記第1編読了］を後方互換で共有。ポータル側は `MmsId.readStats()` で読み取り専用）

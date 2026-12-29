@@ -1,5 +1,5 @@
 /*!
- * mms-shared / mms-id.js v1.4.0
+ * mms-shared / mms-id.js v1.5.0
  * 統一規格: 検閲シルエット＆中立モナコインアバターSVG・IDカード・動的CLASS・共通実績エンジン・横断Cookie層・Monaparty v2照会
  * 対象サイト: n-ista.org / portal.n-ista.org（および将来のMMS関連サイト）
  * ビルド不要・外部依存ゼロ（ブラウザでは window.MmsId / Node.js では module.exports）
@@ -15,9 +15,10 @@
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function (root) {
   'use strict';
 
-  const VERSION = '1.4.0';
+  const VERSION = '1.5.0';
   const DEFAULT_GUEST_HASH = '5a3c9e71b2408f6d1a2b3c4d5e6f7081';
   const AVATAR_STYLES = ['archive', 'monaa', 'coin', 'mosaic'];
+  const AVATAR_STYLE_LABELS = { archive: '史料', monaa: 'モナー', coin: 'コイン', mosaic: 'モザイク' };
   const MOSAIC_PALETTE = ['#c84b31', '#2b5b84', '#d9a441', '#3a7d5c', '#0B0C0E', '#FAF9F6'];
   const NEUTRAL_PALETTE = ['#d49a2a', '#c84b31', '#2b5b84', '#2f7d57', '#6b4c9a', '#b84a6e', '#2c7a7b', '#b86b27', '#3d5a80', '#5f7161'];
   const CONFETTI_PALETTE = ['#e05a47', '#ec8c32', '#e4b83b', '#87b844', '#38a169', '#2b9ea8', '#3b82c4', '#4f63b5', '#7c5cbf', '#b4559c', '#d9587a', '#64748b'];
@@ -47,6 +48,7 @@
     wallet: 'mms_wallet',
     stats: 'mms_stats',
     portalStats: 'mms_portal_stats',
+    avatarStyle: 'mms_avatar_style',
   };
   const TIER_BY_NUM = ['none', 'bronze', 'silver', 'gold'];
   const TIER_NUM_BY_KEY = { none: 0, bronze: 1, silver: 2, gold: 3 };
@@ -152,7 +154,7 @@
     return bestTitle;
   }
 
-  function generateIdenticonSvg(hexHash, cssClass) {
+  function generateArchiveSvg(hexHash, cssClass) {
     const cls = cssClass === undefined ? 'header-wallet-icon' : cssClass;
     const h = String(hexHash || '0000000000000000').replace(/[^0-9a-f]/gi, '').padEnd(32, '0');
     const byteAt = function (i) {
@@ -537,6 +539,29 @@
     return AVATAR_STYLES.indexOf(s) >= 0 ? s : 'archive';
   }
 
+  function readAvatarStyle() {
+    const fromCookie = readCookieRaw(COOKIES.avatarStyle);
+    if (fromCookie && AVATAR_STYLES.indexOf(fromCookie) >= 0) return fromCookie;
+    const ls = getStorage('localStorage');
+    if (ls) {
+      try {
+        const stored = String(ls.getItem(COOKIES.avatarStyle) || '').trim().toLowerCase();
+        if (stored && AVATAR_STYLES.indexOf(stored) >= 0) return stored;
+      } catch (_err) {}
+    }
+    return 'archive';
+  }
+
+  function writeAvatarStyle(style) {
+    const norm = normalizeAvatarStyle(style);
+    writeCookieRaw(COOKIES.avatarStyle, norm, 365 * 86400);
+    const ls = getStorage('localStorage');
+    if (ls) {
+      try { ls.setItem(COOKIES.avatarStyle, norm); } catch (_err) {}
+    }
+    return norm;
+  }
+
   function generateAvatarSvg(hexHash, options) {
     const isStr = typeof options === 'string';
     const o = isStr ? { style: options } : (options || {});
@@ -545,7 +570,65 @@
     if (style === 'monaa') return generateMonaaSvg(hexHash, cls, o.shape);
     if (style === 'coin') return generateCoinSvg(hexHash, cls);
     if (style === 'mosaic') return generateMosaicSvg(hexHash, cls, o.shape);
-    return generateIdenticonSvg(hexHash, cls);
+    return generateArchiveSvg(hexHash, cls);
+  }
+
+  function generateIdenticonSvg(hexHash, cssClass, styleOverride) {
+    const activeStyle = styleOverride ? normalizeAvatarStyle(styleOverride) : readAvatarStyle();
+    const safeHex = String(hexHash || '0000000000000000').replace(/[^0-9a-f]/gi, '').padEnd(32, '0');
+    return generateAvatarSvg(hexHash, { style: activeStyle, cssClass: cssClass }).replace(
+      'aria-hidden="true"',
+      'aria-hidden="true" data-mms-avatar-hex="' + escapeAttr(safeHex) + '"'
+    );
+  }
+
+  function applyAvatarStyleToDom(style, container) {
+    const next = normalizeAvatarStyle(style || readAvatarStyle());
+    const doc = getDoc();
+    const scope = container || doc;
+    if (!scope || typeof scope.querySelectorAll !== 'function') return next;
+
+    const svgs = scope.querySelectorAll('svg[data-mms-avatar-hex]');
+    for (let i = 0; i < svgs.length; i++) {
+      const svgEl = svgs[i];
+      if (svgEl.getAttribute && svgEl.getAttribute('data-mms-fixed-style')) continue;
+      const h = svgEl.getAttribute('data-mms-avatar-hex') || '';
+      const cls = svgEl.getAttribute('class') || '';
+      svgEl.outerHTML = generateIdenticonSvg(h, cls, next);
+    }
+
+    const pickBtns = scope.querySelectorAll('[data-mms-style-pick]');
+    for (let i = 0; i < pickBtns.length; i++) {
+      const btn = pickBtns[i];
+      const active = btn.getAttribute('data-mms-style-pick') === next;
+      if (btn.classList && typeof btn.classList.toggle === 'function') {
+        btn.classList.toggle('is-active', active);
+      }
+      if (typeof btn.setAttribute === 'function') {
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      }
+    }
+
+    const dlBtns = scope.querySelectorAll('[data-mms-dl]');
+    for (let i = 0; i < dlBtns.length; i++) {
+      if (typeof dlBtns[i].setAttribute === 'function') {
+        dlBtns[i].setAttribute('data-mms-dl-style', next);
+      }
+    }
+
+    return next;
+  }
+
+  function setAvatarStyle(style) {
+    const next = writeAvatarStyle(style);
+    applyAvatarStyleToDom(next);
+    const doc = getDoc();
+    if (doc && typeof doc.dispatchEvent === 'function' && root && typeof root.CustomEvent === 'function') {
+      try {
+        doc.dispatchEvent(new root.CustomEvent('mms:avatar-style-change', { detail: { style: next } }));
+      } catch (_err) {}
+    }
+    return next;
   }
 
   function makeAchievementSlot(opts) {
@@ -998,7 +1081,7 @@
     const o = typeof options === 'string' ? { style: options } : (options || {});
     const style = normalizeAvatarStyle(o.style || o.variant || 'archive');
     const baseSvg = style === 'archive'
-      ? generateIdenticonSvg(hexHash, '')
+      ? generateArchiveSvg(hexHash, '')
       : generateAvatarSvg(hexHash, { style: style, cssClass: '', shape: o.shape });
     const rawSvg = baseSvg.replace(
       'viewBox="0 0 48 48" class="" aria-hidden="true"',
@@ -1132,19 +1215,28 @@
     if (!doc || typeof doc.addEventListener !== 'function' || doc.__mmsIdDownloadBound) return;
     doc.__mmsIdDownloadBound = true;
     doc.addEventListener('click', function (e) {
+      const styleBtn = e && e.target && typeof e.target.closest === 'function'
+        ? e.target.closest('[data-mms-style-pick]')
+        : null;
+      if (styleBtn) {
+        const picked = styleBtn.getAttribute('data-mms-style-pick') || 'archive';
+        setAvatarStyle(picked);
+        return;
+      }
       const target = e && e.target && typeof e.target.closest === 'function'
         ? e.target.closest('[data-mms-dl]')
         : null;
       if (!target) return;
       const fmt = target.getAttribute('data-mms-dl');
       const h = target.getAttribute('data-mms-hex') || '';
+      const dlStyle = target.getAttribute('data-mms-dl-style') || readAvatarStyle();
       if (fmt === 'svg') {
-        downloadIdenticonSvg(h);
+        downloadIdenticonSvg(h, null, { style: dlStyle });
       } else if (fmt === 'png') {
         if (target.disabled) return;
         target.disabled = true;
         const reset = function () { target.disabled = false; };
-        downloadIdenticonPng(h, 512).then(reset, reset);
+        downloadIdenticonPng(h, 512, null, { style: dlStyle }).then(reset, reset);
       }
     });
   }
@@ -1160,6 +1252,8 @@
     const headerTitle = String(o.headerTitle || 'にすた史料編纂局 / ARCHIVE ID');
     const achievementsHeading = String(o.achievementsHeading || 'ACHIEVEMENTS');
     const showAvatarDownload = o.showAvatarDownload !== false;
+    const showStyleSwitcher = o.showStyleSwitcher !== false;
+    const activeStyle = readAvatarStyle();
 
     const statsCells = Array.isArray(o.statsCells) ? o.statsCells : [];
     const statsHtml = statsCells.map(function (cell) {
@@ -1182,9 +1276,20 @@
     const dlHtml = showAvatarDownload
       ? '<span class="id-card-dl-group" role="group" aria-label="アイコン画像を保存">' +
           '<span class="id-card-dl-label">ICON</span>' +
-          '<button type="button" class="id-card-dl-btn" data-mms-dl="png" data-mms-hex="' + escapeAttr(safeHex) + '" title="512×512 PNG形式でアバター画像を保存">PNG</button>' +
-          '<button type="button" class="id-card-dl-btn" data-mms-dl="svg" data-mms-hex="' + escapeAttr(safeHex) + '" title="SVG形式でアバター画像を保存">SVG</button>' +
+          '<button type="button" class="id-card-dl-btn" data-mms-dl="png" data-mms-hex="' + escapeAttr(safeHex) + '" data-mms-dl-style="' + escapeAttr(activeStyle) + '" title="512×512 PNG形式でアバター画像を保存">PNG</button>' +
+          '<button type="button" class="id-card-dl-btn" data-mms-dl="svg" data-mms-hex="' + escapeAttr(safeHex) + '" data-mms-dl-style="' + escapeAttr(activeStyle) + '" title="SVG形式でアバター画像を保存">SVG</button>' +
         '</span>'
+      : '';
+    const styleSwitcherRowHtml = showStyleSwitcher
+      ? '<div class="id-card-meta-row id-card-style-row">' +
+          '<span class="id-card-label">AVATAR</span>' +
+          '<span class="id-card-style-group" role="group" aria-label="表示アイコンスタイル切替">' +
+            AVATAR_STYLES.map(function (st) {
+              const active = st === activeStyle;
+              return '<button type="button" class="id-card-style-btn' + (active ? ' is-active' : '') + '" data-mms-style-pick="' + st + '" aria-pressed="' + (active ? 'true' : 'false') + '">' + escapeHtml(AVATAR_STYLE_LABELS[st] || st) + '</button>';
+            }).join('') +
+          '</span>' +
+        '</div>'
       : '';
     const rightParts = [];
     if (footerRightHtml) rightParts.push(footerRightHtml);
@@ -1213,6 +1318,7 @@
             '<span class="id-card-label">CLEARANCE</span>' +
             '<span class="id-card-value is-mono">RANK: ' + escapeHtml(ach.rank.label) + ' (PT:' + ach.totalPoints + ')</span>' +
           '</div>' +
+          styleSwitcherRowHtml +
         '</div>' +
       '</div>' +
       (statsHtml ? '<div class="id-card-stats-grid">' + statsHtml + '</div>' : '') +
@@ -1275,10 +1381,15 @@
     getIdenticonMeta: getIdenticonMeta,
     computeDynamicClass: computeDynamicClass,
     generateIdenticonSvg: generateIdenticonSvg,
+    generateArchiveSvg: generateArchiveSvg,
     generateMonaaSvg: generateMonaaSvg,
     generateCoinSvg: generateCoinSvg,
     generateMosaicSvg: generateMosaicSvg,
     generateAvatarSvg: generateAvatarSvg,
+    readAvatarStyle: readAvatarStyle,
+    writeAvatarStyle: writeAvatarStyle,
+    setAvatarStyle: setAvatarStyle,
+    applyAvatarStyleToDom: applyAvatarStyleToDom,
     getIdenticonStandaloneSvg: getIdenticonStandaloneSvg,
     downloadIdenticonSvg: downloadIdenticonSvg,
     downloadIdenticonPng: downloadIdenticonPng,

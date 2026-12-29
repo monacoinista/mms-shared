@@ -241,8 +241,8 @@ async function run() {
   });
   ok('mms-id.css contains exact bronze/silver/gold colors');
 
-  // 11. v1.4.0 rounded frame, dark 9x9 face mosaic + retro-gold Mona M & bold 10x2 chest mosaic
-  assert.strictEqual(MmsId.VERSION, '1.4.0');
+  // 11. v1.5.0 rounded frame, dark 9x9 face mosaic + retro-gold Mona M & bold 10x2 chest mosaic
+  assert.strictEqual(MmsId.VERSION, '1.5.0');
   let hatlessHash = null;
   let hattedHash = null;
   let combinedSvgs = '';
@@ -346,6 +346,40 @@ async function run() {
   assert.strictEqual(MmsAvatar.downloadSvg(hex), false);
   assert.strictEqual(await MmsAvatar.downloadPng(hex, 512), false);
   ok('mms-avatar.js matches mms-id.js across all 4 styles & degrades safely headless');
+
+  // 15. v1.5.0 avatar style switcher, mms_avatar_style cookie & download style sync
+  assert.strictEqual(MmsId.readAvatarStyle(), 'archive');
+  const prevCookieLen = writtenCookies.length;
+  assert.strictEqual(MmsId.writeAvatarStyle('monaa'), 'monaa');
+  assert.strictEqual(MmsId.readAvatarStyle(), 'monaa');
+  assert.ok(writtenCookies.slice(prevCookieLen).some(c => c.includes('mms_avatar_style=monaa') && c.includes('domain=.n-ista.org')));
+
+  const switchedSvg = MmsId.generateIdenticonSvg(hex, 'sw-icon');
+  assert.ok(switchedSvg.includes('rx="7.00"'));
+  assert.ok(switchedSvg.includes(`data-mms-avatar-hex="${hex}"`));
+  assert.ok(MmsId.generateIdenticonSvg(hex, 'sw-icon', 'coin').includes('r="22.40"'));
+
+  const cardSw = MmsId.renderIdCardHtml({
+    addr,
+    hex,
+    ctx: { portalDays: 1, archiveDays: 0, blogCount: 0, matomeCount: 0, tipCount: 0, heldCount: 0, issuedCount: 0, jan1Attended: false },
+  });
+  assert.ok(cardSw.includes('data-mms-style-pick="monaa" aria-pressed="true"'));
+  assert.ok(cardSw.includes('class="id-card-style-btn is-active" data-mms-style-pick="monaa"'));
+  assert.ok(cardSw.includes('data-mms-style-pick="archive" aria-pressed="false"'));
+  assert.ok(cardSw.includes('data-mms-dl-style="monaa"'));
+
+  const cardNoSw = MmsId.renderIdCardHtml({
+    addr,
+    hex,
+    ctx: { portalDays: 0, archiveDays: 0, blogCount: 0, matomeCount: 0, tipCount: 0, heldCount: 0, issuedCount: 0, jan1Attended: false },
+    showStyleSwitcher: false,
+  });
+  assert.strictEqual(cardNoSw.includes('data-mms-style-pick'), false);
+  assert.strictEqual(MmsId.writeAvatarStyle('archive'), 'archive');
+  assert.strictEqual(MmsId.readAvatarStyle(), 'archive');
+  assert.strictEqual(MmsId.getIdenticonStandaloneSvg(hex, 512).includes('data-mms-avatar-hex'), false);
+  ok('avatar style switcher persists mms_avatar_style, swaps identicon output & syncs download style');
 
   console.log(`\nALL ${passed} TESTS PASSED`);
 }
