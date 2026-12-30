@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>モナコイン共通アバター 埋め込みコード生成 | mms-shared</title>
+  <title>モナ柄（もながら）— Know Your Mona | 埋め込みコード生成</title>
   <style>
     :root {
       --bg: #f5f2eb;
@@ -34,6 +34,13 @@
       gap: 8px;
     }
     h1 { font-size: 1.25rem; margin: 0; letter-spacing: 0.02em; }
+    .tagline {
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 2px;
+      letter-spacing: 0.03em;
+    }
     .sub-links { font-size: 0.78rem; display: flex; gap: 12px; }
     .sub-links a { color: var(--ink); font-weight: 600; }
     p.lead { margin: 0 0 18px; font-size: 0.85rem; color: var(--muted); }
@@ -188,13 +195,16 @@
 <body>
   <div class="wrap">
     <header>
-      <h1>モナコイン共通アバター 埋め込みコード生成</h1>
+      <div>
+        <h1>モナ柄（もながら）</h1>
+        <div class="tagline">Know Your Mona — 本人確認ゼロで、同じアドレス＝同じ柄。</div>
+      </div>
       <div class="sub-links">
         <a href="https://github.com/monacoinista/mms-shared" target="_blank" rel="noopener noreferrer">GitHub</a>
       </div>
     </header>
     <p class="lead">
-      任意のモナコインアドレス（または SHA-256 ハッシュ）から、どの外部サイトでも同一絵柄になる軽量アバターSVGを生成します。
+      任意のモナコインアドレス（または SHA-256 ハッシュ）から、どの外部サイトでも同一の柄になる軽量アバターSVGを生成します。
       外部依存ゼロの <code>mms-avatar.js</code>（<code>&lt;mms-avatar&gt;</code>）を2行貼るだけで導入でき、PNG / SVG 画像の直接ダウンロードにも対応しています。
     </p>
 
