@@ -78,6 +78,10 @@ node test/test.js
 ```
 `demo.html` をブラウザで開くと、全ランク枠・局長表示・カラーモザイク一覧をオフラインで確認できます。
 
+## ライセンス
+- **コード（`mms-id.js` / `mms-id.css` / `mms-avatar.js` 等）**：[MIT License](./LICENSE)（Copyright (c) 2026 monacoinista）
+- **生成されるアバター画像（SVG・PNG）**：**CC0 1.0**（パブリックドメイン提供）。掲示板・SNSプロフィール・印刷物等で、著作権表示なしで自由にお使いいただけます。
+
 ## GitHub Pages 有効化手順
 1. GitHub で空の公開リポジトリ `monacoinista/mms-shared` を作成
 2. `git remote add origin https://github.com/monacoinista/mms-shared.git && git push -u origin main`

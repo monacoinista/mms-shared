@@ -1,5 +1,7 @@
 /*!
- * mms-shared / mms-avatar.js v1.4.0
+ * mms-shared / mms-avatar.js v1.6.0
+ * @license MIT
+ * Copyright (c) 2026 monacoinista
  * 外部サイト向け超軽量モナコイン共通アバター埋め込みライブラリ（ゼロ依存・単体動作）
  * 対応スタイル: monaa（破線モナー・標準） / coin（丸コイン紋章） / mosaic（幾何学モザイク） / archive（史料編纂局）
  * 使い方:
@@ -18,7 +20,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function (root) {
   'use strict';
 
-  const VERSION = '1.4.0';
+  const VERSION = '1.6.0';
   const DEFAULT_GUEST_HASH = '5a3c9e71b2408f6d1a2b3c4d5e6f7081';
   const STYLES = ['monaa', 'coin', 'mosaic', 'archive'];
 
@@ -57,8 +59,84 @@
     });
   }
 
+  function normalizeAddressInput(text) {
+    const s = String(text || '').trim();
+    if (/^mona1[02-9ac-hj-np-z]+$/i.test(s)) return s.toLowerCase();
+    return s;
+  }
+
+  function utf8Bytes(str) {
+    const Encoder = root && typeof root.TextEncoder === 'function' ? root.TextEncoder : (typeof TextEncoder === 'function' ? TextEncoder : null);
+    if (Encoder) return Array.from(new Encoder().encode(str));
+    const out = [];
+    for (let i = 0; i < str.length; i++) {
+      let c = str.charCodeAt(i);
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+      else if (c >= 0xd800 && c <= 0xdbff && i + 1 < str.length) {
+        const c2 = str.charCodeAt(++i);
+        c = 0x10000 + (((c & 0x3ff) << 10) | (c2 & 0x3ff));
+        out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 0x3f), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+      } else out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+    }
+    return out;
+  }
+
+  function sha256PureHex(str) {
+    const K = [
+      0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+      0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+      0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+      0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+      0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+      0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+      0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+      0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+    ];
+    const rrot = function (n, x) { return (x >>> n) | (x << (32 - n)); };
+    const msg = utf8Bytes(str);
+    const bitLen = msg.length * 8;
+    msg.push(0x80);
+    while ((msg.length % 64) !== 56) msg.push(0);
+    const hi = Math.floor(bitLen / 0x100000000);
+    const lo = bitLen >>> 0;
+    msg.push((hi >>> 24) & 255, (hi >>> 16) & 255, (hi >>> 8) & 255, hi & 255);
+    msg.push((lo >>> 24) & 255, (lo >>> 16) & 255, (lo >>> 8) & 255, lo & 255);
+
+    let H0 = 0x6a09e667, H1 = 0xbb67ae85, H2 = 0x3c6ef372, H3 = 0xa54ff53a;
+    let H4 = 0x510e527f, H5 = 0x9b05688c, H6 = 0x1f83d9ab, H7 = 0x5be0cd19;
+    const W = new Array(64);
+    for (let i = 0; i < msg.length; i += 64) {
+      for (let t = 0; t < 16; t++) {
+        const j = i + t * 4;
+        W[t] = ((msg[j] << 24) | (msg[j + 1] << 16) | (msg[j + 2] << 8) | msg[j + 3]) >>> 0;
+      }
+      for (let t = 16; t < 64; t++) {
+        const s0 = (rrot(7, W[t - 15]) ^ rrot(18, W[t - 15]) ^ (W[t - 15] >>> 3)) >>> 0;
+        const s1 = (rrot(17, W[t - 2]) ^ rrot(19, W[t - 2]) ^ (W[t - 2] >>> 10)) >>> 0;
+        W[t] = (W[t - 16] + s0 + W[t - 7] + s1) >>> 0;
+      }
+      let a = H0, b = H1, c = H2, d = H3, e = H4, f = H5, g = H6, h = H7;
+      for (let t = 0; t < 64; t++) {
+        const S1 = (rrot(6, e) ^ rrot(11, e) ^ rrot(25, e)) >>> 0;
+        const ch = ((e & f) ^ ((~e) & g)) >>> 0;
+        const temp1 = (h + S1 + ch + K[t] + W[t]) >>> 0;
+        const S0 = (rrot(2, a) ^ rrot(13, a) ^ rrot(22, a)) >>> 0;
+        const maj = ((a & b) ^ (a & c) ^ (b & c)) >>> 0;
+        const temp2 = (S0 + maj) >>> 0;
+        h = g; g = f; f = e; e = (d + temp1) >>> 0;
+        d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+      }
+      H0 = (H0 + a) >>> 0; H1 = (H1 + b) >>> 0; H2 = (H2 + c) >>> 0; H3 = (H3 + d) >>> 0;
+      H4 = (H4 + e) >>> 0; H5 = (H5 + f) >>> 0; H6 = (H6 + g) >>> 0; H7 = (H7 + h) >>> 0;
+    }
+    return [H0, H1, H2, H3, H4, H5, H6, H7].map(function (v) {
+      return v.toString(16).padStart(8, '0');
+    }).join('');
+  }
+
   async function sha256Hex(text) {
-    const input = String(text || '').trim();
+    const input = normalizeAddressInput(text);
     if (!input) return DEFAULT_GUEST_HASH;
     if (hashCache.has(input)) return hashCache.get(input);
     const subtle = (root && root.crypto && root.crypto.subtle) ? root.crypto.subtle : null;
@@ -72,17 +150,7 @@
         }).join('');
       } catch (_err) {}
     }
-    if (!out) {
-      let h1 = 0x811c9dc5;
-      let h2 = 0x01000193;
-      for (let i = 0; i < input.length; i++) {
-        const c = input.charCodeAt(i);
-        h1 = Math.imul(h1 ^ c, 0x01000193);
-        h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b);
-      }
-      const part = function (n) { return (n >>> 0).toString(16).padStart(8, '0'); };
-      out = part(h1) + part(h2) + part(h1 ^ h2) + part(h1 + h2);
-    }
+    if (!out) out = sha256PureHex(input);
     if (hashCache.size > 500) hashCache.clear();
     hashCache.set(input, out);
     return out;
@@ -201,6 +269,62 @@
       '</svg>';
   }
 
+  const COIN_MIN_HUE_GAP = 45;
+  const COIN_MIN_CONTRAST = 3.0;
+  const COIN_DARK_CONTRAST = 4.5;
+  const COIN_M_CONTRAST = 4.5;
+
+  function hexToRgb(hex) {
+    const h = String(hex || '#000000').replace('#', '');
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
+  function rgbToHex(rgb) {
+    return '#' + rgb.map(function (v) {
+      return Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+    }).join('');
+  }
+  function relLum(rgb) {
+    const f = function (v) {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]);
+  }
+  function contrastRatio(hexA, hexB) {
+    const l1 = relLum(hexToRgb(hexA));
+    const l2 = relLum(hexToRgb(hexB));
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  }
+  function ensureContrast(hex, bg, minRatio) {
+    if (contrastRatio(hex, bg) >= minRatio) return hex;
+    const base = hexToRgb(hex);
+    const target = relLum(hexToRgb(bg)) < 0.5 ? [255, 255, 255] : [0, 0, 0];
+    for (let t = 0.05; t <= 1.0001; t += 0.05) {
+      const mixed = rgbToHex([
+        base[0] + (target[0] - base[0]) * t,
+        base[1] + (target[1] - base[1]) * t,
+        base[2] + (target[2] - base[2]) * t,
+      ]);
+      if (contrastRatio(mixed, bg) >= minRatio) return mixed;
+    }
+    return rgbToHex(target);
+  }
+  function hueOf(hex) {
+    const rgb = hexToRgb(hex);
+    const r = rgb[0] / 255, g = rgb[1] / 255, b = rgb[2] / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    if (d === 0) return 0;
+    let h;
+    if (max === r) h = ((g - b) / d + 6) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    return h * 60;
+  }
+  function hueDistance(hexA, hexB) {
+    const d = Math.abs(hueOf(hexA) - hueOf(hexB)) % 360;
+    return d > 180 ? 360 - d : d;
+  }
+
   function generateCoinSvg(hexHash, cssClass) {
     const cls = cssClass === undefined ? 'mms-avatar-svg' : cssClass;
     const norm = makeByteAt(hexHash, 64);
@@ -209,14 +333,21 @@
 
     const palLen = NEUTRAL_PALETTE.length;
     const idx1 = byteAt(0) % palLen;
-    const idx2 = (idx1 + 1 + (byteAt(1) % (palLen - 1))) % palLen;
-    const c1 = NEUTRAL_PALETTE[idx1];
-    const c2 = NEUTRAL_PALETTE[idx2];
+    let idx2 = (idx1 + 1 + (byteAt(1) % (palLen - 1))) % palLen;
+    const rawC1 = NEUTRAL_PALETTE[idx1];
+    for (let k = 0; k < palLen - 1 && hueDistance(rawC1, NEUTRAL_PALETTE[idx2]) < COIN_MIN_HUE_GAP; k++) {
+      idx2 = (idx2 + 1) % palLen;
+      if (idx2 === idx1) idx2 = (idx2 + 1) % palLen;
+    }
+    const rawC2 = NEUTRAL_PALETTE[idx2];
 
     const darkField = (byteAt(2) % 100) < 25;
     const fieldBg = darkField ? '#181B22' : '#FAF9F6';
     const ink = darkField ? '#FAF9F6' : '#14171C';
     const outerStroke = darkField ? '#FAF9F6' : '#14171C';
+    const minC = darkField ? COIN_DARK_CONTRAST : COIN_MIN_CONTRAST;
+    const c1 = ensureContrast(rawC1, fieldBg, minC);
+    const c2 = ensureContrast(rawC2, fieldBg, minC);
 
     const rimStyle = byteAt(3) % 3;
     const symN = [6, 8, 12][byteAt(4) % 3];
@@ -244,15 +375,15 @@
       const beadCount = symN * 2;
       for (let i = 0; i < beadCount; i++) {
         const bp = polarPoint(24, 24, rimR, (360 / beadCount) * i);
-        parts.push('<circle cx="' + fmt2(bp[0]) + '" cy="' + fmt2(bp[1]) + '" r="0.82" fill="' + (i % 2 === 0 ? c1 : ink) + '" fill-opacity="' + (i % 2 === 0 ? '0.95' : '0.45') + '"/>');
+        parts.push('<circle cx="' + fmt2(bp[0]) + '" cy="' + fmt2(bp[1]) + '" r="0.82" fill="' + (i % 2 === 0 ? c1 : ink) + '" fill-opacity="' + (i % 2 === 0 ? '1' : '0.45') + '"/>');
       }
     } else {
-      parts.push('<circle cx="24" cy="24" r="' + fmt2(rimR) + '" fill="none" stroke="' + c2 + '" stroke-opacity="0.65" stroke-width="1.1" stroke-dasharray="3.2 2.2"/>');
+      parts.push('<circle cx="24" cy="24" r="' + fmt2(rimR) + '" fill="none" stroke="' + c2 + '" stroke-width="1.1" stroke-dasharray="3.2 2.2"/>');
     }
 
     parts.push('<circle cx="24" cy="24" r="' + fmt2(motifOuterR + 0.4) + '" fill="none" stroke="' + ink + '" stroke-opacity="0.18" stroke-width="0.7"/>');
 
-    function drawMotif(type, color, opacity, offsetDeg) {
+    function drawMotif(type, color, offsetDeg) {
       const step = 360 / symN;
       const g = [];
       for (let i = 0; i < symN; i++) {
@@ -262,36 +393,36 @@
           const p2 = polarPoint(24, 24, midR, a + step * 0.24);
           const p3 = polarPoint(24, 24, motifOuterR, a);
           const p4 = polarPoint(24, 24, midR, a - step * 0.24);
-          g.push('<polygon points="' + fmt2(p1[0]) + ',' + fmt2(p1[1]) + ' ' + fmt2(p2[0]) + ',' + fmt2(p2[1]) + ' ' + fmt2(p3[0]) + ',' + fmt2(p3[1]) + ' ' + fmt2(p4[0]) + ',' + fmt2(p4[1]) + '" fill="' + color + '" fill-opacity="' + fmt2(opacity) + '"/>');
+          g.push('<polygon points="' + fmt2(p1[0]) + ',' + fmt2(p1[1]) + ' ' + fmt2(p2[0]) + ',' + fmt2(p2[1]) + ' ' + fmt2(p3[0]) + ',' + fmt2(p3[1]) + ' ' + fmt2(p4[0]) + ',' + fmt2(p4[1]) + '" fill="' + color + '"/>');
         } else if (type === 1) {
           const l1 = polarPoint(24, 24, motifInnerR + 1.5, a - step * 0.34);
           const tip = polarPoint(24, 24, motifOuterR - 0.3, a);
           const r1 = polarPoint(24, 24, motifInnerR + 1.5, a + step * 0.34);
-          g.push('<polyline points="' + fmt2(l1[0]) + ',' + fmt2(l1[1]) + ' ' + fmt2(tip[0]) + ',' + fmt2(tip[1]) + ' ' + fmt2(r1[0]) + ',' + fmt2(r1[1]) + '" fill="none" stroke="' + color + '" stroke-opacity="' + fmt2(opacity) + '" stroke-width="1.55" stroke-linejoin="miter" stroke-linecap="square"/>');
+          g.push('<polyline points="' + fmt2(l1[0]) + ',' + fmt2(l1[1]) + ' ' + fmt2(tip[0]) + ',' + fmt2(tip[1]) + ' ' + fmt2(r1[0]) + ',' + fmt2(r1[1]) + '" fill="none" stroke="' + color + '" stroke-width="1.55" stroke-linejoin="miter" stroke-linecap="square"/>');
         } else if (type === 2) {
           const s1 = polarPoint(24, 24, motifInnerR + 1.8, a - step * 0.45);
           const ctrl = polarPoint(24, 24, motifOuterR + 1.2, a);
           const s2 = polarPoint(24, 24, motifInnerR + 1.8, a + step * 0.45);
-          g.push('<path d="M' + fmt2(s1[0]) + ',' + fmt2(s1[1]) + ' Q' + fmt2(ctrl[0]) + ',' + fmt2(ctrl[1]) + ' ' + fmt2(s2[0]) + ',' + fmt2(s2[1]) + '" fill="none" stroke="' + color + '" stroke-opacity="' + fmt2(opacity) + '" stroke-width="1.45"/>');
+          g.push('<path d="M' + fmt2(s1[0]) + ',' + fmt2(s1[1]) + ' Q' + fmt2(ctrl[0]) + ',' + fmt2(ctrl[1]) + ' ' + fmt2(s2[0]) + ',' + fmt2(s2[1]) + '" fill="none" stroke="' + color + '" stroke-width="1.45"/>');
         } else if (type === 3) {
           const i1 = polarPoint(24, 24, motifInnerR + 0.4, a - step * 0.14);
           const o1 = polarPoint(24, 24, motifOuterR - 0.2, a - step * 0.22);
           const o2 = polarPoint(24, 24, motifOuterR - 0.2, a + step * 0.22);
           const i2 = polarPoint(24, 24, motifInnerR + 0.4, a + step * 0.14);
-          g.push('<polygon points="' + fmt2(i1[0]) + ',' + fmt2(i1[1]) + ' ' + fmt2(o1[0]) + ',' + fmt2(o1[1]) + ' ' + fmt2(o2[0]) + ',' + fmt2(o2[1]) + ' ' + fmt2(i2[0]) + ',' + fmt2(i2[1]) + '" fill="' + color + '" fill-opacity="' + fmt2(opacity) + '"/>');
+          g.push('<polygon points="' + fmt2(i1[0]) + ',' + fmt2(i1[1]) + ' ' + fmt2(o1[0]) + ',' + fmt2(o1[1]) + ' ' + fmt2(o2[0]) + ',' + fmt2(o2[1]) + ' ' + fmt2(i2[0]) + ',' + fmt2(i2[1]) + '" fill="' + color + '"/>');
         } else {
           const dp = polarPoint(24, 24, motifOuterR - 1.8, a);
           const s1 = polarPoint(24, 24, motifInnerR + 0.2, a);
           const s2 = polarPoint(24, 24, motifInnerR + 2.5, a);
-          g.push('<line x1="' + fmt2(s1[0]) + '" y1="' + fmt2(s1[1]) + '" x2="' + fmt2(s2[0]) + '" y2="' + fmt2(s2[1]) + '" stroke="' + color + '" stroke-opacity="' + fmt2(opacity) + '" stroke-width="1.5" stroke-linecap="round"/>');
-          g.push('<circle cx="' + fmt2(dp[0]) + '" cy="' + fmt2(dp[1]) + '" r="1.45" fill="' + color + '" fill-opacity="' + fmt2(opacity) + '"/>');
+          g.push('<line x1="' + fmt2(s1[0]) + '" y1="' + fmt2(s1[1]) + '" x2="' + fmt2(s2[0]) + '" y2="' + fmt2(s2[1]) + '" stroke="' + color + '" stroke-width="1.5" stroke-linecap="round"/>');
+          g.push('<circle cx="' + fmt2(dp[0]) + '" cy="' + fmt2(dp[1]) + '" r="1.45" fill="' + color + '"/>');
         }
       }
       return g.join('');
     }
 
-    parts.push(drawMotif(motifA, c1, 0.92, 0));
-    parts.push(drawMotif(motifB, c2, 0.78, 180 / symN));
+    parts.push(drawMotif(motifA, c1, 0));
+    parts.push(drawMotif(motifB, c2, 180 / symN));
 
     let plateFill, mFill, plateRing;
     if (medallionStyle === 0) {
@@ -302,11 +433,16 @@
       plateFill = '#14171C';
       mFill = (byteAt(9) % 2 === 0) ? '#e8b84b' : '#FAF9F6';
       plateRing = c1;
+    } else if (darkField) {
+      plateFill = '#FAF9F6';
+      mFill = rawC1;
+      plateRing = c1;
     } else {
       plateFill = fieldBg;
       mFill = c1;
       plateRing = c1;
     }
+    mFill = ensureContrast(mFill, plateFill, COIN_M_CONTRAST);
 
     parts.push('<circle cx="24" cy="24" r="' + fmt2(medallionR + 1.0) + '" fill="' + fieldBg + '"/>');
     parts.push('<circle cx="24" cy="24" r="' + fmt2(medallionR) + '" fill="' + plateFill + '" stroke="' + plateRing + '" stroke-width="1.3"/>');

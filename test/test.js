@@ -241,8 +241,8 @@ async function run() {
   });
   ok('mms-id.css contains exact bronze/silver/gold colors');
 
-  // 11. v1.5.0 rounded frame, dark 9x9 face mosaic + retro-gold Mona M & bold 10x2 chest mosaic
-  assert.strictEqual(MmsId.VERSION, '1.5.0');
+  // 11. v1.6.0 rounded frame, dark 9x9 face mosaic + retro-gold Mona M & bold 10x2 chest mosaic
+  assert.strictEqual(MmsId.VERSION, '1.6.0');
   let hatlessHash = null;
   let hattedHash = null;
   let combinedSvgs = '';
@@ -331,7 +331,7 @@ async function run() {
 
   // 14. Standalone mms-avatar.js & 100% SVG parity with mms-id.js
   const MmsAvatar = require(path.join(__dirname, '..', 'mms-avatar.js'));
-  assert.strictEqual(MmsAvatar.VERSION, '1.4.0');
+  assert.strictEqual(MmsAvatar.VERSION, '1.6.0');
   assert.strictEqual(await MmsAvatar.sha256Hex(addr), expectedHex);
   assert.strictEqual(MmsAvatar.getCardNo(hex), meta.cardNo);
   const normalizeSvg = s => s
@@ -380,6 +380,52 @@ async function run() {
   assert.strictEqual(MmsId.readAvatarStyle(), 'archive');
   assert.strictEqual(MmsId.getIdenticonStandaloneSvg(hex, 512).includes('data-mms-avatar-hex'), false);
   ok('avatar style switcher persists mms_avatar_style, swaps identicon output & syncs download style');
+
+  // 16. v1.6.0 coin readability, MIT license, bech32 normalization & pure-JS SHA-256 fallback
+  const darkSamples = [
+    'Mv6iJAJtFn7bwkxfZLx5yy1bznFDvkHJUv',
+    'MfUSmmcHFjgkquXiocjcjXRMUHnjDj5Sy6',
+    'MSEFnnkTbrSxf2BqdkRc5iuhVcqPUh3JY5',
+    'MTGnM9w26ugQRqPMKFMgkuXC7Z6ZmnDtij',
+    'MXfvytrcz4D7E5wKz7s1418dprzhQMBxei',
+    'MPvF1UKAR77o9tkrp4BfS94qmH1jHsvnsF',
+    'MPbeBAzkNicqszvsaJf8TyYhost9UC5hPX',
+  ];
+  for (const sAddr of darkSamples) {
+    const sh = await MmsId.sha256HexShort(sAddr);
+    const svg = MmsId.generateCoinSvg(sh, 'c-dark');
+    assert.strictEqual(svg.includes('fill-opacity="0.92"'), false);
+    assert.strictEqual(svg.includes('fill-opacity="0.78"'), false);
+    assert.strictEqual(svg.includes('stroke-opacity="0.65"'), false);
+    assert.ok(svg.includes('fill="#181B22"'), `Expected dark field for ${sAddr}`);
+    const norm = s => s.replace(/id="mms-[^"]+"/g, 'id="C"').replace(/url\(#mms-[^)]+\)/g, 'url(#C)').replace(/class="[^"]*"/g, 'class="X"');
+    assert.strictEqual(norm(svg), norm(MmsAvatar.generateCoinSvg(sh, 'c-dark')));
+  }
+
+  // Bech32 normalization (case-insensitive) vs Base58 (case-sensitive)
+  const b32Lower = 'mona1qw508d6qejxtdg4y5r3zarvary0c5xw7k000000';
+  const b32Upper = b32Lower.toUpperCase();
+  assert.strictEqual(await MmsId.sha256HexShort(b32Upper), await MmsId.sha256HexShort(b32Lower));
+  assert.strictEqual(await MmsAvatar.sha256Hex(b32Upper), await MmsAvatar.sha256Hex(b32Lower));
+  assert.notStrictEqual(await MmsId.sha256HexShort(addr.toLowerCase()), await MmsId.sha256HexShort(addr));
+
+  // Pure-JS SHA-256 fallback (simulate missing crypto.subtle)
+  const savedCrypto = global.window.crypto;
+  try {
+    global.window.crypto = null;
+    assert.strictEqual(await MmsId.sha256HexShort(addr), expectedHex);
+    assert.strictEqual(await MmsAvatar.sha256Hex(b32Upper), crypto.createHash('sha256').update(b32Lower, 'utf8').digest('hex'));
+  } finally {
+    global.window.crypto = savedCrypto;
+  }
+
+  // MIT LICENSE check
+  const lic = fs.readFileSync(path.join(__dirname, '..', 'LICENSE'), 'utf8');
+  assert.ok(lic.includes('MIT License') && lic.includes('Copyright (c) 2026 monacoinista'));
+  const mmsIdSrc = fs.readFileSync(path.join(__dirname, '..', 'mms-id.js'), 'utf8');
+  const mmsAvSrc = fs.readFileSync(path.join(__dirname, '..', 'mms-avatar.js'), 'utf8');
+  assert.ok(mmsIdSrc.includes('@license MIT') && mmsAvSrc.includes('@license MIT'));
+  ok('v1.6.0 coin readability, bech32 normalization, pure-JS SHA-256 fallback & MIT license verified');
 
   console.log(`\nALL ${passed} TESTS PASSED`);
 }
