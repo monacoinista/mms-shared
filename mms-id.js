@@ -1,5 +1,5 @@
 /*!
- * mms-shared / mms-id.js v1.7.0
+ * mms-shared / mms-id.js v1.8.0
  * @license MIT
  * Copyright (c) 2026 monacoinista
  * 統一規格: 検閲シルエット＆中立モナコインアバターSVG・IDカード・動的CLASS・共通実績エンジン・横断Cookie層・Monaparty v2照会
@@ -17,7 +17,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function (root) {
   'use strict';
 
-  const VERSION = '1.7.0';
+  const VERSION = '1.8.0';
   const DEFAULT_GUEST_HASH = '5a3c9e71b2408f6d1a2b3c4d5e6f7081';
   const AVATAR_STYLES = ['archive', 'monaa', 'coin', 'mosaic'];
   const AVATAR_STYLE_LABELS = { archive: '史料', monaa: 'モナー', coin: 'コイン', mosaic: 'モザイク' };
@@ -51,6 +51,7 @@
   ]);
   const COOKIES = {
     wallet: 'mms_wallet',
+    walletOut: 'mms_wallet_out',
     stats: 'mms_stats',
     portalStats: 'mms_portal_stats',
     avatarStyle: 'mms_avatar_style',
@@ -1136,9 +1137,35 @@
     return false;
   }
 
+  function expireHostCookieRaw(name) {
+    const doc = getDoc();
+    if (!doc) return false;
+    const loc = getLoc();
+    const secure = (loc && loc.protocol === 'https:') ? '; Secure' : '';
+    doc.cookie = name + '=; path=/; Max-Age=0; SameSite=Lax' + secure;
+    return true;
+  }
+
+  function isWalletLoggedOut() {
+    return readCookieRaw(COOKIES.walletOut) === '1';
+  }
+
   function readWallet(fallbackKey) {
     const fromCookie = readCookieRaw(COOKIES.wallet);
     if (fromCookie) return fromCookie;
+    if (isWalletLoggedOut()) {
+      const ss = getStorage('sessionStorage');
+      if (ss) {
+        try { ss.removeItem(COOKIES.wallet); } catch (_err) {}
+      }
+      if (fallbackKey) {
+        const ls = getStorage('localStorage');
+        if (ls) {
+          try { ls.removeItem(fallbackKey); } catch (_err) {}
+        }
+      }
+      return '';
+    }
     const ss = getStorage('sessionStorage');
     if (ss) {
       try {
@@ -1160,6 +1187,8 @@
   function saveWallet(address, fallbackKey) {
     const addr = String(address || '').trim();
     if (!addr) return '';
+    writeCookieRaw(COOKIES.walletOut, '', 0);
+    expireHostCookieRaw(COOKIES.walletOut);
     const wroteCookie = writeCookieRaw(COOKIES.wallet, addr);
     if (!wroteCookie) {
       const ss = getStorage('sessionStorage');
@@ -1178,6 +1207,8 @@
 
   function clearWallet(fallbackKey) {
     writeCookieRaw(COOKIES.wallet, '', 0);
+    expireHostCookieRaw(COOKIES.wallet);
+    writeCookieRaw(COOKIES.walletOut, '1', 30 * 86400);
     const ss = getStorage('sessionStorage');
     if (ss) {
       try { ss.removeItem(COOKIES.wallet); } catch (_err) {}
@@ -1469,6 +1500,17 @@
     if (!doc || typeof doc.addEventListener !== 'function' || doc.__mmsIdDownloadBound) return;
     doc.__mmsIdDownloadBound = true;
     doc.addEventListener('click', function (e) {
+      const logoutBtn = e && e.target && typeof e.target.closest === 'function'
+        ? e.target.closest('[data-mms-logout]')
+        : null;
+      if (logoutBtn) {
+        if (typeof doc.dispatchEvent === 'function' && root && typeof root.CustomEvent === 'function') {
+          try {
+            doc.dispatchEvent(new root.CustomEvent('mms:logout-request', { bubbles: true, cancelable: true, detail: { source: 'id-card' } }));
+          } catch (_err) {}
+        }
+        return;
+      }
       const styleBtn = e && e.target && typeof e.target.closest === 'function'
         ? e.target.closest('[data-mms-style-pick]')
         : null;
@@ -1507,6 +1549,8 @@
     const achievementsHeading = String(o.achievementsHeading || 'ACHIEVEMENTS');
     const showAvatarDownload = o.showAvatarDownload !== false;
     const showStyleSwitcher = o.showStyleSwitcher !== false;
+    const showLogout = Boolean(o.showLogout);
+    const logoutLabel = String(o.logoutLabel || 'ログアウト');
     const activeStyle = readAvatarStyle();
 
     const statsCells = Array.isArray(o.statsCells) ? o.statsCells : [];
@@ -1545,9 +1589,13 @@
           '</span>' +
         '</div>'
       : '';
+    const logoutHtml = showLogout
+      ? '<button type="button" class="id-card-logout-btn" data-mms-logout title="ウォレット連携を解除してログアウト">' + escapeHtml(logoutLabel) + '</button>'
+      : '';
     const rightParts = [];
     if (footerRightHtml) rightParts.push(footerRightHtml);
     if (dlHtml) rightParts.push(dlHtml);
+    if (logoutHtml) rightParts.push(logoutHtml);
     const footerRightBlock = rightParts.length
       ? '<span class="id-card-footer-right">' + rightParts.join('') + '</span>'
       : '';
@@ -1652,6 +1700,7 @@
     evaluateCommonAchievements: evaluateCommonAchievements,
     evaluateAllAchievements: evaluateAllAchievements,
     isSharedDomain: isSharedDomain,
+    isWalletLoggedOut: isWalletLoggedOut,
     readWallet: readWallet,
     saveWallet: saveWallet,
     clearWallet: clearWallet,

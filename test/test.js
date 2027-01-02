@@ -241,8 +241,8 @@ async function run() {
   });
   ok('mms-id.css contains exact bronze/silver/gold colors');
 
-  // 11. v1.7.0 rounded frame, dark 9x9 face mosaic + retro-gold Mona M & bold 10x2 chest mosaic
-  assert.strictEqual(MmsId.VERSION, '1.7.0');
+  // 11. v1.8.0 rounded frame, dark 9x9 face mosaic + retro-gold Mona M & bold 10x2 chest mosaic
+  assert.strictEqual(MmsId.VERSION, '1.8.0');
   let hatlessHash = null;
   let hattedHash = null;
   let combinedSvgs = '';
@@ -473,6 +473,56 @@ async function run() {
   assert.ok(counts.face > 180 && counts.face < 300, `Unexpected face frequency ${counts.face}/400`);
   assert.ok(counts.earRibbon > 25 && counts.earRibbon < 100, `Unexpected earRibbon frequency ${counts.earRibbon}/400`);
   ok('v1.7.0 monaa 10-color pastel palette, 9 accessories (65%/60%/15%), mustache shift & parity verified');
+
+  // 18. v1.8.0 unified ID card logout button & cross-site mms_wallet_out synchronization
+  const cardDefaultNoLogout = MmsId.renderIdCardHtml({
+    addr,
+    hex,
+    ctx: { portalDays: 0, archiveDays: 0, blogCount: 0, matomeCount: 0, tipCount: 0, heldCount: 0, issuedCount: 0, jan1Attended: false },
+  });
+  assert.strictEqual(cardDefaultNoLogout.includes('data-mms-logout'), false);
+
+  const cardWithLogout = MmsId.renderIdCardHtml({
+    addr,
+    hex,
+    ctx: { portalDays: 0, archiveDays: 0, blogCount: 0, matomeCount: 0, tipCount: 0, heldCount: 0, issuedCount: 0, jan1Attended: false },
+    showLogout: true,
+  });
+  assert.ok(cardWithLogout.includes('class="id-card-logout-btn" data-mms-logout'));
+  assert.ok(cardWithLogout.includes('>ログアウト</button>'));
+
+  const cardCustomLogout = MmsId.renderIdCardHtml({
+    addr,
+    hex,
+    ctx: { portalDays: 0, archiveDays: 0, blogCount: 0, matomeCount: 0, tipCount: 0, heldCount: 0, issuedCount: 0, jan1Attended: false },
+    showLogout: true,
+    logoutLabel: '切断',
+  });
+  assert.ok(cardCustomLogout.includes('>切断</button>'));
+
+  assert.ok(css.includes('.id-card-logout-btn'));
+
+  mockLocal.set('fallback_k', addr);
+  mockSession.set('mms_wallet', addr);
+  writtenCookies.length = 0;
+  MmsId.clearWallet('fallback_k');
+  assert.strictEqual(MmsId.isWalletLoggedOut(), true);
+  assert.ok(writtenCookies.some(c => c.includes('mms_wallet_out=1') && c.includes('domain=.n-ista.org')));
+
+  // Simulate another subdomain that still holds stale localStorage / sessionStorage
+  mockLocal.set('fallback_k', addr);
+  mockSession.set('mms_wallet', addr);
+  assert.strictEqual(MmsId.readWallet('fallback_k'), '');
+  assert.strictEqual(mockLocal.has('fallback_k'), false);
+  assert.strictEqual(mockSession.has('mms_wallet'), false);
+
+  // Re-login clears mms_wallet_out and restores wallet
+  writtenCookies.length = 0;
+  MmsId.saveWallet(addr, 'fallback_k');
+  assert.strictEqual(MmsId.isWalletLoggedOut(), false);
+  assert.ok(writtenCookies.some(c => c.includes('mms_wallet_out=;') && c.includes('Max-Age=0')));
+  assert.strictEqual(MmsId.readWallet('fallback_k'), addr);
+  ok('v1.8.0 unified ID card logout button & cross-site mms_wallet_out synchronization verified');
 
   console.log(`\nALL ${passed} TESTS PASSED`);
 }

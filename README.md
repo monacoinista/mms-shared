@@ -17,8 +17,10 @@
 5. **アバター表示スタイル一括切替＆画像エクスポート**：
    - IDカード内の `AVATAR` 行（`史料` / `モナー` / `コイン` / `モザイク`）で表示スタイルを切替でき、ページ内の全アバター（自分・ヘッダー・他人一覧・モーダル）を一括切替＆横断Cookie `mms_avatar_style`（`.n-ista.org` / 365日）で同期します（初回デフォルト：`archive`、`showStyleSwitcher: false` で非表示化可能）
    - IDカードフッターの `PNG`（512×512） / `SVG` ボタンは選択中スタイルで保存可能（`showAvatarDownload: false` で非表示化可能）。API：`getIdenticonStandaloneSvg(hexHash, size, options)` / `downloadIdenticonSvg(hexHash, filename, options)` / `downloadIdenticonPng(hexHash, size, filename, options)` / `readAvatarStyle()` / `writeAvatarStyle(style)` / `setAvatarStyle(style)`（`mms:avatar-style-change` イベント発火）
+   - `showLogout: true`（既定 `false`）で IDカードフッターに統一「ログアウト」ボタンを表示（`logoutLabel` で文言変更可）。押下時に `document` へ `mms:logout-request` イベントを発火します。
 6. **`.n-ista.org` 横断Cookie層**：
    - `mms_wallet`：共通ログインアドレス
+   - `mms_wallet_out`：横断ログアウト同期フラグ（ログアウト時に `1` を 30日間セット、再ログイン時に削除。`readWallet()` が `sessionStorage` / `localStorage` の古い残骸を自動掃除して両サイトを連動ログアウトします）
    - `mms_stats`：編纂局側が書き込み（`m, d, b, mt, tip` に加え `f`［代表史料数］・`ga`［連携開始Unix秒］・`mn`［年代記第1編読了］を後方互換で共有。ポータル側は `MmsId.readStats()` で読み取り専用）
    - `mms_portal_stats`：ポータル側の来訪日数共有（`writePortalStats` / `readPortalStats`）
 7. **Monaparty v2 照会**：`mb.monachaya.party/v2` から保有数・発行数を並列取得（`sessionStorage` 5分キャッシュ、失敗時は非キャッシュ）
