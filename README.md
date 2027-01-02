@@ -61,7 +61,7 @@
 ```
 
 ## 外部サイト向け軽量埋め込み（`mms-avatar.js` / `embed.html`）
-世界観の偏りがない中立アバター3種（`monaa` / `coin` / `mosaic`）と既存 `archive` の計4スタイルに対応し、Shadow DOM隔離の Web Component `<mms-avatar>` または `data-mms-avatar` 属性で2行導入できます。
+世界観の偏りがない中立アバター3種（`monaa` / `coin` / `mosaic`）と既存 `archive` の計4スタイルに対応し、Shadow DOM隔離の Web Component `<mms-avatar>` または `data-mms-avatar` 属性で2行導入できます。`monaa`（v1.7.0）はパステル10色のボディと決定論的アクセサリ9種（首まわり4種・顔まわり4種・耳リボン）に対応しています。
 
 ```html
 <script src="https://monacoinista.github.io/mms-shared/mms-avatar.js" defer></script>

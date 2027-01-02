@@ -241,8 +241,8 @@ async function run() {
   });
   ok('mms-id.css contains exact bronze/silver/gold colors');
 
-  // 11. v1.6.0 rounded frame, dark 9x9 face mosaic + retro-gold Mona M & bold 10x2 chest mosaic
-  assert.strictEqual(MmsId.VERSION, '1.6.0');
+  // 11. v1.7.0 rounded frame, dark 9x9 face mosaic + retro-gold Mona M & bold 10x2 chest mosaic
+  assert.strictEqual(MmsId.VERSION, '1.7.0');
   let hatlessHash = null;
   let hattedHash = null;
   let combinedSvgs = '';
@@ -331,7 +331,7 @@ async function run() {
 
   // 14. Standalone mms-avatar.js & 100% SVG parity with mms-id.js
   const MmsAvatar = require(path.join(__dirname, '..', 'mms-avatar.js'));
-  assert.strictEqual(MmsAvatar.VERSION, '1.6.0');
+  assert.strictEqual(MmsAvatar.VERSION, '1.7.0');
   assert.strictEqual(await MmsAvatar.sha256Hex(addr), expectedHex);
   assert.strictEqual(MmsAvatar.getCardNo(hex), meta.cardNo);
   const normalizeSvg = s => s
@@ -426,6 +426,53 @@ async function run() {
   const mmsAvSrc = fs.readFileSync(path.join(__dirname, '..', 'mms-avatar.js'), 'utf8');
   assert.ok(mmsIdSrc.includes('@license MIT') && mmsAvSrc.includes('@license MIT'));
   ok('v1.6.0 coin readability, bech32 normalization, pure-JS SHA-256 fallback & MIT license verified');
+
+  // 17. v1.7.0 monaa 10-color pastel palette, 9 deterministic accessories & full parity
+  const monaaPastels = ['#FFFFFF', '#FBF4DF', '#EADCC8', '#D3D9E2', '#FCE4EC', '#E0F2E9', '#E1F0FA', '#EDE7F6', '#FDEBD0', '#F3E5AB'];
+  const seenColors = new Set();
+  const counts = {
+    neck: 0, bowtie: 0, necktie: 0, scarf: 0, ribbon_drop: 0,
+    face: 0, whiskers: 0, mustache: 0, glasses: 0, blush: 0,
+    earRibbon: 0, earLeft: 0, earRight: 0,
+  };
+  const normMonaa = s => s
+    .replace(/id="mms-[^"]+"/g, 'id="CLIP"')
+    .replace(/url\(#mms-[^)]+\)/g, 'url(#CLIP)')
+    .replace(/class="[^"]*"/g, 'class="CLS"');
+  for (let i = 0; i < 400; i++) {
+    const h = crypto.createHash('sha256').update('monaa-v170-' + i).digest('hex');
+    const svg = MmsId.generateMonaaSvg(h, 'm-test');
+    monaaPastels.forEach(col => {
+      if (svg.includes(`fill="${col}" stroke=`)) seenColors.add(col);
+    });
+    if (svg.includes('M23.1,35.6 L18.1,33.0')) { counts.neck++; counts.bowtie++; }
+    else if (svg.includes('M22.7,37.1 L25.3,37.1')) { counts.neck++; counts.necktie++; }
+    else if (svg.includes('M25.6,36.6 L29.3,36.6')) { counts.neck++; counts.scarf++; }
+    else if (svg.includes('M23.5,36.0 L19.6,43.5')) { counts.neck++; counts.ribbon_drop++; }
+
+    if (svg.includes('x1="13.5" y1="26.8" x2="7.5" y2="25.2"')) { counts.face++; counts.whiskers++; }
+    else if (svg.includes('M24.0,24.4 C22.5,23.2')) {
+      assert.ok(svg.includes('<g transform="translate(0,1.9)">'), 'Expected mouth shift for mustache');
+      counts.face++;
+      counts.mustache++;
+    } else if (svg.includes('circle cx="17.4" cy="22.5" r="3.7"')) { counts.face++; counts.glasses++; }
+    else if (svg.includes('ellipse cx="14.9" cy="26.1"')) { counts.face++; counts.blush++; }
+
+    if (svg.includes('translate(16.9,13.6) rotate(-28)')) { counts.earRibbon++; counts.earLeft++; }
+    else if (svg.includes('translate(31.1,13.6) rotate(28)')) { counts.earRibbon++; counts.earRight++; }
+
+    if (i < 50) {
+      assert.strictEqual(normMonaa(svg), normMonaa(MmsAvatar.generateMonaaSvg(h, 'm-av')), `monaa parity mismatch at i=${i}`);
+    }
+  }
+  assert.strictEqual(seenColors.size, 10, `Expected all 10 monaa pastel colors, got ${seenColors.size}`);
+  ['bowtie', 'necktie', 'scarf', 'ribbon_drop', 'whiskers', 'mustache', 'glasses', 'blush', 'earLeft', 'earRight'].forEach(k => {
+    assert.ok(counts[k] > 5, `Expected accessory ${k} to appear >5 times, got ${counts[k]}`);
+  });
+  assert.ok(counts.neck > 200 && counts.neck < 320, `Unexpected neck frequency ${counts.neck}/400`);
+  assert.ok(counts.face > 180 && counts.face < 300, `Unexpected face frequency ${counts.face}/400`);
+  assert.ok(counts.earRibbon > 25 && counts.earRibbon < 100, `Unexpected earRibbon frequency ${counts.earRibbon}/400`);
+  ok('v1.7.0 monaa 10-color pastel palette, 9 accessories (65%/60%/15%), mustache shift & parity verified');
 
   console.log(`\nALL ${passed} TESTS PASSED`);
 }

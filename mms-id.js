@@ -1,5 +1,5 @@
 /*!
- * mms-shared / mms-id.js v1.6.0
+ * mms-shared / mms-id.js v1.7.0
  * @license MIT
  * Copyright (c) 2026 monacoinista
  * 統一規格: 検閲シルエット＆中立モナコインアバターSVG・IDカード・動的CLASS・共通実績エンジン・横断Cookie層・Monaparty v2照会
@@ -17,14 +17,17 @@
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function (root) {
   'use strict';
 
-  const VERSION = '1.6.0';
+  const VERSION = '1.7.0';
   const DEFAULT_GUEST_HASH = '5a3c9e71b2408f6d1a2b3c4d5e6f7081';
   const AVATAR_STYLES = ['archive', 'monaa', 'coin', 'mosaic'];
   const AVATAR_STYLE_LABELS = { archive: '史料', monaa: 'モナー', coin: 'コイン', mosaic: 'モザイク' };
   const MOSAIC_PALETTE = ['#c84b31', '#2b5b84', '#d9a441', '#3a7d5c', '#0B0C0E', '#FAF9F6'];
   const NEUTRAL_PALETTE = ['#d49a2a', '#c84b31', '#2b5b84', '#2f7d57', '#6b4c9a', '#b84a6e', '#2c7a7b', '#b86b27', '#3d5a80', '#5f7161'];
   const CONFETTI_PALETTE = ['#e05a47', '#ec8c32', '#e4b83b', '#87b844', '#38a169', '#2b9ea8', '#3b82c4', '#4f63b5', '#7c5cbf', '#b4559c', '#d9587a', '#64748b'];
-  const MONAA_BODY_COLORS = ['#FFFFFF', '#FBF4DF', '#EADCC8', '#D3D9E2'];
+  const MONAA_BODY_COLORS = ['#FFFFFF', '#FBF4DF', '#EADCC8', '#D3D9E2', '#FCE4EC', '#E0F2E9', '#E1F0FA', '#EDE7F6', '#FDEBD0', '#F3E5AB'];
+  const MONAA_ACCENT_PALETTE = ['#c84b31', '#2b5b84', '#d49a2a', '#2f7d57', '#6b4c9a', '#b84a6e', '#2c7a7b', '#d9587a', '#4f63b5', '#ec8c32'];
+  const MONAA_NECK_PARTS = ['bowtie', 'necktie', 'scarf', 'ribbon_drop'];
+  const MONAA_FACE_PARTS = ['whiskers', 'mustache', 'glasses', 'blush'];
   const MONAA_STROKE_TINTS = ['#2D313A', '#2D313A', '#4A3B32', '#4B2E4E', '#2A3F52'];
   const COIN_M_PATH = 'M17.4,29.1 L19.1,18.6 L24.0,23.8 L28.9,18.6 L30.6,29.1 L27.9,29.1 L27.7,23.5 L24.0,27.8 L20.3,23.5 L20.1,29.1 Z';
   const MONAA_BODY_PATH = 'M11.0,48.5 C11.4,42.5 12.8,37.8 14.7,34.8 C12.1,32.5 10.95,29.5 10.95,25.5 C10.95,21.0 13.2,16.5 14.2,14.4 L16.0,9.3 Q16.3,8.6 16.9,9.3 L20.6,15.6 L27.4,15.6 L31.1,9.3 Q31.7,8.6 32.0,9.3 L33.8,14.4 C34.8,16.5 37.05,21.0 37.05,25.5 C37.05,29.5 35.9,32.5 33.3,34.8 C35.2,37.8 36.6,42.5 37.0,48.5 Z';
@@ -321,7 +324,97 @@
     return Number(n).toFixed(2);
   }
 
-  // 中立スタイル1: monaa（白背景・2重ランダム多色円形破線・淡色4色モナー固定シルエット）
+  function renderMonaaNeck(kind, accCol, accCol2, strokeCol) {
+    if (!kind) return '';
+    if (kind === 'bowtie') {
+      return '<g>' +
+        '<path d="M23.1,35.6 L18.1,33.0 Q17.3,35.6 18.1,38.2 Z" fill="' + accCol + '" stroke="' + strokeCol + '" stroke-width="0.95" stroke-linejoin="round"/>' +
+        '<path d="M24.9,35.6 L29.9,33.0 Q30.7,35.6 29.9,38.2 Z" fill="' + accCol + '" stroke="' + strokeCol + '" stroke-width="0.95" stroke-linejoin="round"/>' +
+        '<rect x="22.4" y="34.0" width="3.2" height="3.2" rx="1.1" fill="' + accCol2 + '" stroke="' + strokeCol + '" stroke-width="0.90"/>' +
+        '</g>';
+    }
+    if (kind === 'necktie') {
+      return '<g>' +
+        '<path d="M18.6,34.4 L24.0,36.8 L29.4,34.4" fill="none" stroke="' + strokeCol + '" stroke-width="0.85" stroke-linecap="round" stroke-linejoin="round" opacity="0.65"/>' +
+        '<path d="M22.7,37.1 L25.3,37.1 L26.3,43.0 L24.0,45.4 L21.7,43.0 Z" fill="' + accCol + '" stroke="' + strokeCol + '" stroke-width="0.95" stroke-linejoin="round"/>' +
+        '<line x1="22.3" y1="40.3" x2="25.6" y2="39.0" stroke="#FFFFFF" stroke-width="0.95" stroke-linecap="round" opacity="0.72"/>' +
+        '<line x1="22.0" y1="42.5" x2="26.0" y2="41.0" stroke="#FFFFFF" stroke-width="0.95" stroke-linecap="round" opacity="0.72"/>' +
+        '<path d="M22.0,34.5 L26.0,34.5 L25.3,37.3 L22.7,37.3 Z" fill="' + accCol + '" stroke="' + strokeCol + '" stroke-width="0.95" stroke-linejoin="round"/>' +
+        '</g>';
+    }
+    if (kind === 'scarf') {
+      return '<g>' +
+        '<path d="M25.6,36.6 L29.3,36.6 L30.0,44.4 L26.2,44.4 Z" fill="' + accCol + '" stroke="' + strokeCol + '" stroke-width="0.95" stroke-linejoin="round"/>' +
+        '<line x1="26.1" y1="42.3" x2="29.7" y2="42.3" stroke="#FAF9F6" stroke-width="1.25" opacity="0.85"/>' +
+        '<line x1="27.0" y1="44.4" x2="27.0" y2="45.6" stroke="' + strokeCol + '" stroke-width="0.9" stroke-linecap="round"/>' +
+        '<line x1="28.3" y1="44.4" x2="28.3" y2="45.6" stroke="' + strokeCol + '" stroke-width="0.9" stroke-linecap="round"/>' +
+        '<line x1="29.4" y1="44.4" x2="29.4" y2="45.6" stroke="' + strokeCol + '" stroke-width="0.9" stroke-linecap="round"/>' +
+        '<path d="M13.8,33.7 Q24.0,37.7 34.2,33.7 L33.5,37.4 Q24.0,41.1 14.5,37.4 Z" fill="' + accCol + '" stroke="' + strokeCol + '" stroke-width="0.95" stroke-linejoin="round"/>' +
+        '<path d="M15.1,35.6 Q24.0,39.0 32.9,35.6" fill="none" stroke="' + accCol2 + '" stroke-width="0.95" stroke-linecap="round" opacity="0.75"/>' +
+        '</g>';
+    }
+    if (kind === 'ribbon_drop') {
+      return '<g>' +
+        '<path d="M23.5,36.0 L19.6,43.5 L21.8,42.7 L23.9,37.6 Z" fill="' + accCol + '" stroke="' + strokeCol + '" stroke-width="0.90" stroke-linejoin="round"/>' +
+        '<path d="M24.5,36.0 L28.4,43.5 L26.2,42.7 L24.1,37.6 Z" fill="' + accCol + '" stroke="' + strokeCol + '" stroke-width="0.90" stroke-linejoin="round"/>' +
+        '<path d="M23.3,35.7 L18.6,34.1 Q17.9,35.9 18.9,37.5 Z" fill="' + accCol + '" stroke="' + strokeCol + '" stroke-width="0.90" stroke-linejoin="round"/>' +
+        '<path d="M24.7,35.7 L29.4,34.1 Q30.1,35.9 29.1,37.5 Z" fill="' + accCol + '" stroke="' + strokeCol + '" stroke-width="0.90" stroke-linejoin="round"/>' +
+        '<circle cx="24.0" cy="35.8" r="1.55" fill="' + accCol2 + '" stroke="' + strokeCol + '" stroke-width="0.90"/>' +
+        '</g>';
+    }
+    return '';
+  }
+
+  function renderMonaaFace(kind, strokeCol) {
+    if (!kind) return '';
+    if (kind === 'whiskers') {
+      const lines =
+        '<line x1="13.5" y1="26.8" x2="7.5" y2="25.2"/>' +
+        '<line x1="13.2" y1="28.6" x2="6.9" y2="28.7"/>' +
+        '<line x1="13.5" y1="30.4" x2="7.6" y2="32.0"/>' +
+        '<line x1="34.5" y1="26.8" x2="40.5" y2="25.2"/>' +
+        '<line x1="34.8" y1="28.6" x2="41.1" y2="28.7"/>' +
+        '<line x1="34.5" y1="30.4" x2="40.4" y2="32.0"/>';
+      return '<g fill="none" stroke-linecap="round">' +
+        '<g stroke="#FFFFFF" stroke-width="2.20">' + lines + '</g>' +
+        '<g stroke="' + strokeCol + '" stroke-width="1.05">' + lines + '</g>' +
+        '</g>';
+    }
+    if (kind === 'mustache') {
+      return '<path d="M24.0,24.4 C22.5,23.2 20.5,23.8 19.5,25.2 C18.8,26.1 18.0,25.7 18.2,24.7 C17.6,25.8 18.2,27.0 19.7,26.7 C21.5,26.3 22.9,25.7 24.0,25.3 C25.1,25.7 26.5,26.3 28.3,26.7 C29.8,27.0 30.4,25.8 29.8,24.7 C30.0,25.7 29.2,26.1 28.5,25.2 C27.5,23.8 25.5,23.2 24.0,24.4 Z" fill="' + strokeCol + '" stroke="#FFFFFF" stroke-width="0.45" stroke-linejoin="round"/>';
+    }
+    if (kind === 'glasses') {
+      return '<g>' +
+        '<line x1="13.7" y1="22.5" x2="11.3" y2="21.9" stroke="' + strokeCol + '" stroke-width="1.0" stroke-linecap="round"/>' +
+        '<line x1="34.3" y1="22.5" x2="36.7" y2="21.9" stroke="' + strokeCol + '" stroke-width="1.0" stroke-linecap="round"/>' +
+        '<path d="M21.1,22.4 Q24.0,20.9 26.9,22.4" fill="none" stroke="' + strokeCol + '" stroke-width="1.05" stroke-linecap="round"/>' +
+        '<circle cx="17.4" cy="22.5" r="3.7" fill="#FFFFFF" fill-opacity="0.28" stroke="' + strokeCol + '" stroke-width="1.10"/>' +
+        '<circle cx="30.6" cy="22.5" r="3.7" fill="#FFFFFF" fill-opacity="0.28" stroke="' + strokeCol + '" stroke-width="1.10"/>' +
+        '<path d="M15.4,20.8 Q16.2,19.9 17.4,19.9" fill="none" stroke="#FFFFFF" stroke-width="0.75" stroke-linecap="round" opacity="0.75"/>' +
+        '<path d="M28.6,20.8 Q29.4,19.9 30.6,19.9" fill="none" stroke="#FFFFFF" stroke-width="0.75" stroke-linecap="round" opacity="0.75"/>' +
+        '</g>';
+    }
+    if (kind === 'blush') {
+      return '<g>' +
+        '<ellipse cx="14.9" cy="26.1" rx="2.35" ry="1.25" fill="#F18DA4" fill-opacity="0.62"/>' +
+        '<ellipse cx="33.1" cy="26.1" rx="2.35" ry="1.25" fill="#F18DA4" fill-opacity="0.62"/>' +
+        '</g>';
+    }
+    return '';
+  }
+
+  function renderMonaaEarRibbon(on, side, accCol, accCol2, strokeCol) {
+    if (!on) return '';
+    const tx = side === 'left' ? 16.9 : 31.1;
+    const rot = side === 'left' ? -28 : 28;
+    return '<g transform="translate(' + tx + ',13.6) rotate(' + rot + ')">' +
+      '<path d="M-0.4,0 L-4.0,-2.1 Q-4.6,0 -4.0,2.1 Z" fill="' + accCol + '" stroke="' + strokeCol + '" stroke-width="0.85" stroke-linejoin="round"/>' +
+      '<path d="M0.4,0 L4.0,-2.1 Q4.6,0 4.0,2.1 Z" fill="' + accCol + '" stroke="' + strokeCol + '" stroke-width="0.85" stroke-linejoin="round"/>' +
+      '<circle cx="0" cy="0" r="1.25" fill="' + accCol2 + '" stroke="' + strokeCol + '" stroke-width="0.85"/>' +
+      '</g>';
+  }
+
+  // 中立スタイル1: monaa（白背景・2重ランダム多色円形破線・パステル10色モナー＋9種アクセサリ）
   function generateMonaaSvg(hexHash, cssClass, shape) {
     const cls = cssClass === undefined ? 'header-wallet-icon' : cssClass;
     const norm = makeNeutralByteAt(hexHash);
@@ -333,6 +426,15 @@
 
     const bodyColor = MONAA_BODY_COLORS[byteAt(0) % MONAA_BODY_COLORS.length];
     const strokeCol = MONAA_STROKE_TINTS[byteAt(1) % MONAA_STROKE_TINTS.length];
+    const accCol = MONAA_ACCENT_PALETTE[byteAt(21) % MONAA_ACCENT_PALETTE.length];
+    const acc2Base = MONAA_ACCENT_PALETTE[(byteAt(22) + 3) % MONAA_ACCENT_PALETTE.length];
+    const accCol2 = acc2Base === accCol ? MONAA_ACCENT_PALETTE[(byteAt(22) + 5) % MONAA_ACCENT_PALETTE.length] : acc2Base;
+    const neck = (byteAt(23) % 100) < 65 ? MONAA_NECK_PARTS[byteAt(24) % MONAA_NECK_PARTS.length] : null;
+    const face = (byteAt(25) % 100) < 60 ? MONAA_FACE_PARTS[byteAt(26) % MONAA_FACE_PARTS.length] : null;
+    const earRibbon = (byteAt(27) % 100) < 15;
+    const earSide = (byteAt(28) & 1) === 0 ? 'right' : 'left';
+    const earAccent = neck ? accCol2 : accCol;
+    const earAccent2 = neck ? accCol : accCol2;
     const cid = 'mms-monaa-' + h.slice(0, 8) + '-' + (++identiconClipSeq);
     const clipGeom = isCircle
       ? '<circle cx="24" cy="24" r="22.8"/>'
@@ -376,17 +478,31 @@
       }
     }
 
-    const faceSvg =
+    const eyesSvg =
       '<line x1="15.8" y1="23.2" x2="18.9" y2="21.5" stroke="' + strokeCol + '" stroke-width="1.20" stroke-linecap="round"/>' +
-      '<line x1="29.1" y1="21.5" x2="32.2" y2="23.2" stroke="' + strokeCol + '" stroke-width="1.20" stroke-linecap="round"/>' +
+      '<line x1="29.1" y1="21.5" x2="32.2" y2="23.2" stroke="' + strokeCol + '" stroke-width="1.20" stroke-linecap="round"/>';
+    const mouthInner =
       '<path d="M21.5,25.2 L24.0,31.6 L26.5,25.2" fill="none" stroke="' + strokeCol + '" stroke-width="1.20" stroke-linecap="round" stroke-linejoin="round"/>' +
       '<line x1="21.8" y1="27.3" x2="26.2" y2="27.3" stroke="' + strokeCol + '" stroke-width="1.10" stroke-linecap="round"/>';
+    const mouthSvg = face === 'mustache'
+      ? '<g transform="translate(0,1.9)">' + mouthInner + '</g>'
+      : mouthInner;
+
+    const blushLayer = face === 'blush' ? renderMonaaFace('blush', strokeCol) : '';
+    const otherFaceLayer = (face && face !== 'blush') ? renderMonaaFace(face, strokeCol) : '';
+    const neckLayer = renderMonaaNeck(neck, accCol, accCol2, strokeCol);
+    const earLayer = renderMonaaEarRibbon(earRibbon, earSide, earAccent, earAccent2, strokeCol);
 
     const monaaGroup =
       '<g transform="translate(24,30.20) scale(0.88) translate(-24,-27)">' +
         '<path d="' + MONAA_BODY_PATH + '" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="3.00" stroke-linejoin="round"/>' +
         '<path d="' + MONAA_BODY_PATH + '" fill="' + bodyColor + '" stroke="' + strokeCol + '" stroke-width="1.15" stroke-linejoin="round"/>' +
-        faceSvg +
+        blushLayer +
+        eyesSvg +
+        mouthSvg +
+        otherFaceLayer +
+        neckLayer +
+        earLayer +
       '</g>';
 
     const borderGeom = isCircle
